@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#050508">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon-192.png">
+    <title>Astral Harmony</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,700;0,800;1,800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@tonejs/midi"></script>
+    <script src="songs.js"></script>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Plus Jakarta Sans',sans-serif;background:#050508;color:#fff;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+        canvas{touch-action:none}
+
+        /* ── Header ── */
+        header{padding:10px 16px;background:#11111a;border-bottom:1px solid rgba(255,255,255,.05);display:flex;align-items:center;justify-content:space-between;z-index:10;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+        .logo-group{display:flex;align-items:center;gap:14px}
+        .logo-icon{padding:9px;background:rgba(34,211,238,.1);border-radius:12px;border:1px solid rgba(34,211,238,.2);box-shadow:0 0 12px rgba(34,211,238,.2);display:flex;align-items:center;justify-content:center}
+        .logo-icon svg{width:20px;height:20px}
+        .title{font-size:17px;font-weight:800;letter-spacing:-.04em;font-style:italic}
+        .status-line{display:flex;align-items:center;gap:8px;margin-top:2px}
+        .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}.dot.on{background:#10b981}.dot.off{background:#ef4444}
+        .status-text{font-size:9px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.12em}
+        .hdr-controls{display:flex;align-items:center;gap:8px}
+        .btn{display:flex;align-items:center;gap:6px;padding:7px 14px;border:none;border-radius:9px;cursor:pointer;font-family:inherit;font-size:10px;font-weight:800;text-transform:uppercase;transition:all .15s;letter-spacing:.04em}
+        .btn:active{transform:scale(.95)}
+        .btn-connect{background:#059669;color:#fff;box-shadow:0 4px 12px rgba(5,150,105,.3)}.btn-connect:hover{background:#10b981}
+        .btn-icon{padding:7px;background:transparent;color:#94a3b8;border:1px solid rgba(255,255,255,.05);border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:inherit;transition:all .15s}.btn-icon:hover{background:#1e293b}
+        .btn-upload{background:rgba(30,41,59,.5);color:#cbd5e1;border:1px solid rgba(255,255,255,.05);cursor:pointer}.btn-upload:hover{background:#334155}
+        .btn-play{width:44px;height:44px;border-radius:50%;background:#22d3ee;color:#000;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 20px rgba(34,211,238,.3);transition:all .15s;padding:0}
+        .btn-play:hover{transform:scale(1.05)}.btn-play:active{transform:scale(.95)}
+        .divider{width:1px;height:26px;background:rgba(255,255,255,.08);margin:0 3px}
+        .upload-input{display:none}
+
+        /* ── Control Bar ── */
+        .ctrl{padding:5px 16px;background:rgba(17,17,26,.9);border-bottom:1px solid rgba(255,255,255,.04);display:flex;align-items:center;gap:12px;z-index:9;backdrop-filter:blur(12px);flex-wrap:wrap}
+        .ctrl-group{display:flex;align-items:center;gap:5px}
+        .ctrl-label{font-size:8px;font-weight:800;color:#475569;letter-spacing:.1em;text-transform:uppercase;margin-right:2px}
+        .ctrl-btns{display:flex;gap:2px;background:rgba(255,255,255,.03);border-radius:7px;padding:2px}
+        .cbtn{padding:4px 9px;border:none;border-radius:5px;background:transparent;color:#64748b;font-family:inherit;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;cursor:pointer;transition:all .15s}
+        .cbtn:hover{color:#cbd5e1}
+        .cbtn.on{background:rgba(34,211,238,.15);color:#22d3ee;box-shadow:0 0 6px rgba(34,211,238,.2)}
+        .cbtn.on-l{background:rgba(139,92,246,.15);color:#8b5cf6;box-shadow:0 0 6px rgba(139,92,246,.2)}
+        .cbtn.loop-set{background:rgba(251,191,36,.12);color:#fbbf24}
+        .cbtn.loop-on{background:rgba(251,191,36,.2);color:#fbbf24;box-shadow:0 0 6px rgba(251,191,36,.3)}
+        .ctrl-sep{width:1px;height:16px;background:rgba(255,255,255,.06)}
+        .spd-wrap{display:flex;align-items:center;gap:5px}
+        .spd-sld{-webkit-appearance:none;appearance:none;width:70px;height:3px;border-radius:2px;background:rgba(255,255,255,.1);outline:none;cursor:pointer}
+        .spd-sld::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:#22d3ee;cursor:pointer;box-shadow:0 0 5px rgba(34,211,238,.4)}
+        .spd-sld::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:#22d3ee;cursor:pointer;border:none}
+        .spd-val{font-size:9px;font-weight:800;color:#22d3ee;min-width:28px}
+
+        /* ── Sidebar ── */
+        .sb{position:fixed;top:0;left:0;bottom:0;width:300px;background:rgba(11,11,20,.96);backdrop-filter:blur(24px);border-right:1px solid rgba(255,255,255,.06);z-index:60;transform:translateX(-100%);transition:transform .3s ease;display:flex;flex-direction:column}
+        .sb.open{transform:translateX(0)}
+        .sb-hdr{padding:16px;border-bottom:1px solid rgba(255,255,255,.05);display:flex;flex-direction:column;gap:12px}
+        .sb-title{font-size:11px;font-weight:800;letter-spacing:.15em;color:#64748b;text-transform:uppercase}
+        .sb-list{flex:1;overflow-y:auto;padding:8px}
+        .sb-list::-webkit-scrollbar{width:4px}.sb-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px}
+        .sb-item{display:block;width:100%;padding:10px 14px;border:none;border-radius:10px;background:transparent;color:#94a3b8;font-family:inherit;font-size:12px;font-weight:600;text-align:left;cursor:pointer;transition:all .15s;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .sb-item:hover,.sb-item:focus{background:rgba(255,255,255,.06);color:#e2e8f0;outline:none;box-shadow:inset 0 0 0 2px rgba(34,211,238,.4)}
+        .sb-item.active{background:rgba(34,211,238,.1);color:#22d3ee}
+        .cbtn:focus,.btn:focus,.btn-play:focus,.btn-icon:focus,.btn-skip:focus{outline:2px solid rgba(34,211,238,.5);outline-offset:2px}
+        .sb-toggle:focus{outline:2px solid rgba(34,211,238,.5)}
+        .sb-toggle{position:fixed;top:50%;left:0;transform:translateY(-50%);z-index:55;width:28px;height:60px;background:rgba(17,17,26,.8);border:none;border-radius:0 10px 10px 0;color:#64748b;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.05);border-left:none}
+        .sb-toggle:hover{color:#22d3ee;width:32px}
+        .sb-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:59;display:none}
+        .sb-backdrop.open{display:block}
+
+        /* ── Main ── */
+        main{flex:1;position:relative}
+        canvas{width:100%;height:100%;display:block}
+        .overlay{position:absolute;inset:0;z-index:50;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(20px)}.overlay.hidden{display:none}
+        .calib-box{text-align:center;padding:48px;background:rgba(15,23,42,.5);border-radius:48px;border:1px solid rgba(34,211,238,.3);box-shadow:0 25px 60px rgba(0,0,0,.5)}
+        .calib-ring{width:80px;height:80px;background:rgba(34,211,238,.2);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 24px;animation:pulse 2s infinite}
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+        .calib-title{font-size:28px;font-weight:900;letter-spacing:-.05em;text-transform:uppercase;font-style:italic;margin-bottom:16px}
+        .calib-desc{font-size:18px;color:#cbd5e1;font-weight:500;line-height:1.6}
+        .calib-hl{color:#22d3ee;font-weight:700;text-decoration:underline;text-underline-offset:8px;text-decoration-color:rgba(34,211,238,.5)}
+        .calib-dots{margin-top:40px;display:flex;gap:16px;justify-content:center}
+        .cdot{width:16px;height:16px;border-radius:50%;background:#1e293b;transition:all .3s}.cdot.active{background:#22d3ee;transform:scale(1.25);box-shadow:0 0 15px rgba(34,211,238,.8)}
+        .btn-skip{margin-top:48px;background:none;border:none;color:#64748b;font-family:inherit;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.15em;cursor:pointer}.btn-skip:hover{color:#fff}
+        .diag{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.4);backdrop-filter:blur(4px);pointer-events:none}.diag.hidden{display:none}
+        .diag-box{text-align:center;padding:40px;max-width:480px}
+        .diag-icon{width:64px;height:64px;background:#0f172a;border-radius:24px;display:flex;align-items:center;justify-content:center;margin:0 auto 24px;border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+        .diag-title{font-size:28px;font-weight:900;font-style:italic;letter-spacing:-.05em;margin-bottom:12px}
+        .diag-desc{color:#94a3b8;font-size:13px;line-height:1.8;margin-bottom:32px}
+        .cyan{color:#22d3ee;font-weight:700;font-style:italic}
+        .signal{display:none;gap:8px;padding:12px 16px;background:rgba(34,211,238,.2);border:1px solid rgba(34,211,238,.3);border-radius:12px;animation:bounce 1s infinite}.signal.on{display:inline-flex}
+        @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+        .signal-text{font-size:11px;font-weight:800;color:#22d3ee;text-transform:uppercase;letter-spacing:.15em}
+        .err{position:absolute;top:40px;left:50%;transform:translateX(-50%);padding:14px 18px;border-radius:14px;display:flex;align-items:center;gap:10px;z-index:20;box-shadow:0 10px 40px rgba(0,0,0,.5);background:rgba(15,23,42,.8);backdrop-filter:blur(12px);border:1px solid rgba(239,68,68,.5)}.err.hidden{display:none}.err p{font-size:11px;font-weight:700;color:#fca5a5}
+        .hud{position:absolute;top:28px;left:36px;pointer-events:none}.hud.hidden{display:none}
+        .hud-label{font-size:8px;font-weight:800;color:rgba(34,211,238,.5);letter-spacing:.2em;text-transform:uppercase;margin-bottom:2px}
+        .hud-score{font-size:48px;font-weight:900;font-style:italic;letter-spacing:-.05em;line-height:1}
+        .hud-combo{margin-top:6px;display:flex;align-items:baseline;gap:5px}.hud-combo.hidden{display:none}
+        .combo-val{font-size:22px;font-weight:900;font-style:italic;color:#fbbf24}
+        .combo-label{font-size:8px;font-weight:800;color:rgba(251,191,36,.5);letter-spacing:.15em}
+        /* ── Result ── */
+        .res{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,5,8,.75);backdrop-filter:blur(10px)}.res.hidden{display:none}
+        .res-box{text-align:center;padding:36px 48px;background:rgba(15,23,42,.6);border:1px solid rgba(34,211,238,.25);border-radius:32px;box-shadow:0 25px 60px rgba(0,0,0,.5);min-width:340px}
+        .res-label{font-size:10px;font-weight:800;color:rgba(34,211,238,.6);letter-spacing:.2em;text-transform:uppercase}
+        .res-grade{font-size:96px;font-weight:800;font-style:italic;line-height:1.05;letter-spacing:-.05em;color:#22d3ee;text-shadow:0 0 30px rgba(34,211,238,.4)}
+        .res-score{font-size:30px;font-weight:800;font-style:italic;margin-bottom:20px}
+        .res-grid{display:grid;grid-template-columns:repeat(5,auto);gap:18px;justify-content:center;margin-bottom:26px}
+        .res-grid div{display:flex;flex-direction:column;gap:4px}
+        .res-k{font-size:8px;font-weight:800;color:#64748b;letter-spacing:.12em;text-transform:uppercase}
+        .res-v{font-size:18px;font-weight:800}
+        .res-btns{display:flex;gap:10px;justify-content:center}
+        .res-btn{padding:10px 22px;font-size:11px;background:rgba(30,41,59,.7);color:#cbd5e1;border:1px solid rgba(255,255,255,.08)}
+        .res-btn:hover,.res-btn:focus{background:#334155}
+        .res-primary{background:#22d3ee;color:#000;border:none}.res-primary:hover,.res-primary:focus{background:#67e8f9}
+        footer{padding:7px 32px;background:#050508;border-top:1px solid rgba(255,255,255,.05);display:flex;justify-content:space-between;align-items:center;font-size:9px;font-weight:800;color:#334155;letter-spacing:.15em;text-transform:uppercase}
+        .ft-left{display:flex;gap:30px}.ft-item{display:flex;align-items:center;gap:6px}.ft-right{display:flex;gap:14px}.ft-sep{color:#1e293b}
+        /* ── Sidebar Footer ── */
+        .sb-footer{padding:8px;border-top:1px solid rgba(255,255,255,.05);flex-shrink:0}
+        .sb-add{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;border-radius:10px;border:1px dashed rgba(34,211,238,.35);color:#22d3ee;font-size:12px;font-weight:800;cursor:pointer;transition:background .15s}
+        .sb-add:hover,.sb-add:focus{background:rgba(34,211,238,.08);outline:none}
+        .sb-row{display:flex;align-items:center;gap:2px}
+        .sb-row .sb-item{flex:1;min-width:0;margin-bottom:0}
+        .sb-row{margin-bottom:2px}
+        .sb-del{flex-shrink:0;width:34px;height:34px;border:none;border-radius:8px;background:transparent;color:#475569;font-size:16px;cursor:pointer}
+        .sb-del:hover{background:rgba(239,68,68,.12);color:#f87171}
+        .sb-tag{font-size:8px;font-weight:800;color:#22d3ee;opacity:.55;margin-left:6px;letter-spacing:.1em}
+
+        /* ── Tablet (touch) ── 손가락으로 누르기 쉽게 */
+        .touch .cbtn{padding:9px 14px;font-size:11px}
+        .touch .ctrl{padding:7px 16px;gap:14px}
+        .touch .btn{padding:11px 18px;font-size:11px}
+        .touch .btn-icon{padding:11px}
+        .touch .btn-play{width:52px;height:52px}
+        .touch .spd-sld{width:120px;height:6px}
+        .touch .spd-sld::-webkit-slider-thumb{width:22px;height:22px}
+        .touch .sb{width:360px}
+        .touch .sb-item{padding:15px 16px;font-size:15px}
+        .touch .sb-del{width:46px;height:46px}
+        .touch .sb-add{padding:14px;font-size:14px}
+        .touch .sb-toggle{width:40px;height:96px;font-size:20px}
+        .touch #btnMouse{display:none}
+        .touch footer{display:none}
+        /* ── Virtual Mouse Cursor ── */
+        #vCursor{position:fixed;width:26px;height:26px;border-radius:50%;border:2.5px solid #22d3ee;background:rgba(34,211,238,.12);pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:left 0.04s,top 0.04s}
+        #vCursor::after{content:'';position:absolute;width:6px;height:6px;background:#22d3ee;border-radius:50%;top:50%;left:50%;transform:translate(-50%,-50%)}
+        #vCursor.hidden{display:none}
+        #vMouseBadge{position:fixed;bottom:32px;right:20px;padding:5px 10px;background:rgba(34,211,238,.15);border:1px solid rgba(34,211,238,.4);border-radius:8px;color:#22d3ee;font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;z-index:9998;pointer-events:none;display:none}
+        #vMouseBadge.on{display:block}
+    </style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sbBack" class="sb-backdrop" onclick="toggleSidebar()"></div>
+<div id="sidebar" class="sb">
+    <div class="sb-hdr">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="sb-title">Song Library</span>
+            <span id="songCount" style="font-size:10px;font-weight:700;color:#22d3ee;opacity:.6"></span>
+        </div>
+        <label class="sb-add" tabindex="0">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            곡 추가 (.mid)
+            <input type="file" multiple accept=".mid,.midi,audio/midi,audio/x-midi,audio/mid" class="upload-input" id="folderInput">
+        </label>
+    </div>
+    <div id="songList" class="sb-list"></div>
+    <div class="sb-footer">
+        <button id="btnInstall" class="sb-item" style="display:none" onclick="installApp()">
+            <svg style="display:inline;vertical-align:middle;margin-right:6px" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg>홈 화면에 앱 설치
+        </button>
+        <button id="btnMouse" class="sb-item" onclick="toggleMouseMode()" tabindex="0">
+            <svg style="display:inline;vertical-align:middle;margin-right:6px" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-7 1-4 7z"/></svg>Virtual Mouse
+        </button>
+    </div>
+</div>
+<button id="sbBtn" class="sb-toggle" onclick="toggleSidebar()">&#9776;</button>
+
+<!-- Calibration -->
+<div id="calibOverlay" class="overlay hidden">
+    <div class="calib-box">
+        <div class="calib-ring"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+        <h2 class="calib-title">System Calibration</h2>
+        <p class="calib-desc">모니터의 <span id="calibTarget" class="calib-hl">왼쪽 끝</span>에 해당하는<br>실제 피아노 건반을 하나 눌러주세요.</p>
+        <div class="calib-dots"><div id="cd0" class="cdot active"></div><div id="cd1" class="cdot"></div></div>
+        <button class="btn-skip" onclick="closeCalib()">Skip Setup</button>
+    </div>
+</div>
+
+<!-- Header -->
+<header>
+    <div class="logo-group">
+        <div class="logo-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+        <div>
+            <h1 class="title">ASTRAL HARMONY</h1>
+            <div class="status-line"><div id="hDot" class="dot off"></div><span id="hStatus" class="status-text">Hardware Disconnected</span></div>
+        </div>
+    </div>
+    <div class="hdr-controls">
+        <button id="btnConn" class="btn btn-connect" onclick="connectMIDI()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Connect</button>
+        <button class="btn-icon" onclick="openCalib()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <div class="divider"></div>
+        <button class="btn-play" onclick="togglePause()"><svg id="icoPlay" width="18" height="18" viewBox="0 0 24 24" fill="#000" stroke="none"><polygon points="5 3 19 12 5 21"/></svg><svg id="icoPause" width="18" height="18" viewBox="0 0 24 24" fill="#000" stroke="none" style="display:none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>
+    </div>
+</header>
+
+<!-- Control Bar -->
+<div class="ctrl">
+    <div class="ctrl-group"><span class="ctrl-label">Mode</span><div class="ctrl-btns"><button id="mWait" class="cbtn on" onclick="setPlayMode('wait')">Wait</button><button id="mPlay" class="cbtn" onclick="setPlayMode('play')">Play</button></div></div>
+    <div class="ctrl-sep"></div>
+    <div class="ctrl-group"><span class="ctrl-label">Hand</span><div class="ctrl-btns"><button id="hBoth" class="cbtn on" onclick="setHand('both')">Both</button><button id="hRight" class="cbtn" onclick="setHand('right')">R</button><button id="hLeft" class="cbtn" onclick="setHand('left')">L</button></div></div>
+    <div class="ctrl-sep"></div>
+    <div class="ctrl-group"><span class="ctrl-label">Speed</span><div class="spd-wrap"><input type="range" class="spd-sld" id="spdSld" min="25" max="200" step="5" value="100" oninput="setSpeed(this.value)" tabindex="-1"><span id="spdVal" class="spd-val">1.0x</span></div></div>
+    <div class="ctrl-sep"></div>
+    <div class="ctrl-group"><span class="ctrl-label">Visual</span><div class="ctrl-btns"><button id="v1" class="cbtn on" onclick="setVisual(1)">Classic</button><button id="v2" class="cbtn" onclick="setVisual(2)">Firefly</button><button id="v3" class="cbtn" onclick="setVisual(3)">Neon</button></div></div>
+    <div class="ctrl-sep"></div>
+    <button id="btnAuto" class="cbtn" onclick="toggleAuto()">Auto</button>
+    <div class="ctrl-sep"></div>
+    <div class="ctrl-group"><span class="ctrl-label">Loop</span><div class="ctrl-btns"><button id="btnLA" class="cbtn" onclick="setLoopPt('a')">A</button><button id="btnLB" class="cbtn" onclick="setLoopPt('b')">B</button><button id="btnLT" class="cbtn" onclick="toggleLoop()">&#x21bb;</button></div></div>
+</div>
+
+<!-- Main -->
+<main>
+    <canvas id="cv"></canvas>
+    <div id="errBar" class="err hidden"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><p id="errMsg"></p></div>
+    <div id="diagOverlay" class="diag">
+        <div class="diag-box">
+            <div class="diag-icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="rgba(34,211,238,.5)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+            <h2 class="diag-title">DIAGNOSTIC MODE</h2>
+            <p class="diag-desc">곡을 불러오기 전에 실제 피아노 건반을 눌러보세요.<br>하단 바에 <span class="cyan">청록색 불빛</span>이 들어오면 연결 성공입니다.<br><span style="font-size:11px;color:#475569">건반이 없으면 화면 아래 건반을 손가락으로 눌러도 돼요 · 왼쪽 ☰ 에서 곡 선택</span></p>
+            <p id="diagMidiInfo" style="margin-top:12px;font-size:11px;color:#475569;font-weight:700"></p>
+            <div id="sigBadge" class="signal"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5z"/></svg><span class="signal-text">Signal Detected!</span></div>
+        </div>
+    </div>
+    <div id="hudBox" class="hud hidden">
+        <p class="hud-label">Stellar Score</p>
+        <h3 id="scoreVal" class="hud-score">0</h3>
+        <div id="comboBox" class="hud-combo hidden"><span id="comboVal" class="combo-val">0</span><span class="combo-label">COMBO</span></div>
+    </div>
+    <div id="resultOverlay" class="res hidden">
+        <div class="res-box">
+            <p class="res-label">Performance Complete</p>
+            <div id="rGrade" class="res-grade">S</div>
+            <div id="rScore" class="res-score">0</div>
+            <div class="res-grid">
+                <div><span class="res-k">Accuracy</span><span id="rAcc" class="res-v">-</span></div>
+                <div><span class="res-k">Max Combo</span><span id="rCombo" class="res-v" style="color:#fbbf24">0</span></div>
+                <div><span class="res-k">Perfect</span><span id="rPerfect" class="res-v" style="color:#22d3ee">0</span></div>
+                <div><span class="res-k">Great</span><span id="rGreat" class="res-v" style="color:#8b5cf6">0</span></div>
+                <div><span class="res-k">Miss</span><span id="rMiss" class="res-v" style="color:#ef4444">0</span></div>
+            </div>
+            <div class="res-btns">
+                <button id="btnRetry" class="btn res-btn res-primary" onclick="restartSong()">Retry</button>
+                <button id="btnResList" class="btn res-btn" onclick="resultToList()">Song List</button>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Virtual mouse cursor overlay -->
+<div id="vCursor" class="hidden"></div>
+<div id="vMouseBadge">MOUSE MODE</div>
+
+<footer>
+    <div class="ft-left">
+        <div class="ft-item"><div id="fDot" class="dot off"></div><span>MIDI: <span id="fStatus">Disconnected</span></span></div>
+        <span>RANGE: <span id="fRange">36 ~ 96</span></span>
+        <span>SOUND: <span id="fSound">-</span></span>
+        <span>수신: <span id="fMidiCount" style="color:#22d3ee">0</span></span>
+    </div>
+    <div class="ft-right"><span>ENGINE v5.3</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
+</footer>
+
+<script>
+/* ══════════════════════════════════════
+   STATE
+   ══════════════════════════════════════ */
+var midiStatus='Disconnected',isPaused=true,playMode='wait',handMode='both',
+    playbackRate=1.0,autoPlay=false,loopEnabled=false,loopA=-1,loopB=-1,
+    isCalibrating=false,calibStep=0,bounds={left:36,right:96},
+    score=0,combo=0,maxCombo=0,hasHands=false,visualMode=1,
+    hasSong=false,LEAD_IN=5000;
+
+var activeNotes=new Set(),autoActiveNotes=new Set(),midiNotes=[],currentPos=0,
+    lastTime=performance.now(),particles=[],judgments=[];
+
+/* 판정 (실제 시간 기준 ms — 재생 속도가 바뀌어도 체감 판정폭 동일) */
+var PERFECT_MS=45,GREAT_MS=110,NOTE_SPEED=0.3;
+var stats={perfect:0,great:0,miss:0},songEnd=0,resultShown=false,currentSongIdx=-1;
+
+/* Sound */
+var midiOutput=null,midiAccess=null,audioCtx=null,voices={},MAX_VOICES=24;
+
+/* Key geometry (rebuilt when bounds change) */
+var keyData={},numWhiteKeys=0;
+var BLACK=[1,3,6,8,10];
+
+/* Sidebar */
+var midiFiles=[],sidebarOpen=false;
+
+/* Virtual Mouse */
+var mouseMode=false,vcX=0,vcY=0;
+
+/* 기기 구분: 태블릿(터치) vs TV 스틱(리모컨)
+   — 예전엔 Android면 무조건 TV로 보고 가상 마우스를 켰음 → 갤탭에서 방해됨 */
+var UA=navigator.userAgent;
+var IS_TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+var IS_TV=/Android/i.test(UA)&&(/\bTV\b|AFT|MiTV|BRAVIA|SMART-TV|GoogleTV|Chromecast/i.test(UA)||!IS_TOUCH);
+var IS_TABLET=IS_TOUCH&&!IS_TV;
+if(IS_TABLET)document.documentElement.classList.add('touch');
+
+/* ══════════════════════════════════════
+   KEY MAP — proper piano geometry
+   ══════════════════════════════════════ */
+function rebuildKeys(){
+    keyData={};numWhiteKeys=0;
+    for(var m=bounds.left;m<=bounds.right;m++) if(BLACK.indexOf(m%12)<0) numWhiteKeys++;
+    var wkR=1.0/numWhiteKeys, bkR=wkR*0.55, wIdx=0;
+    for(var m=bounds.left;m<=bounds.right;m++){
+        if(BLACK.indexOf(m%12)>=0) continue;
+        keyData[m]={r:wIdx*wkR+wkR*0.5,w:wkR,black:false};
+        wIdx++;
+    }
+    for(var m=bounds.left;m<=bounds.right;m++){
+        if(BLACK.indexOf(m%12)<0) continue;
+        var p=m-1,nx=m+1;
+        while(p>=bounds.left&&BLACK.indexOf(p%12)>=0) p--;
+        while(nx<=bounds.right&&BLACK.indexOf(nx%12)>=0) nx++;
+        var cx;
+        if(keyData[p]&&keyData[nx]) cx=(keyData[p].r+keyData[nx].r)/2;
+        else if(keyData[p]) cx=keyData[p].r+wkR*0.5;
+        else if(keyData[nx]) cx=keyData[nx].r-wkR*0.5;
+        else continue;
+        keyData[m]={r:cx,w:bkR,black:true};
+    }
+}
+rebuildKeys();
+
+function getK(note,W){
+    var d=keyData[note];
+    if(!d) return{x:0,w:20,black:false};
+    return{x:d.r*W,w:d.w*W,black:d.black};
+}
+
+/* ══════════════════════════════════════
+   CANVAS + UTILITIES
+   ══════════════════════════════════════ */
+var canvas=document.getElementById('cv'),ctx=canvas.getContext('2d');
+
+/* 타임라인(캔버스 상단 띠) 클릭 → 해당 위치로 이동 */
+var TL_HIT=16,tlHover=false;
+function canvasLocal(e){var r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,w:r.width}}
+canvas.addEventListener('mousemove',function(e){var p=canvasLocal(e);tlHover=hasSong&&p.y<=TL_HIT;canvas.style.cursor=tlHover?'pointer':''});
+canvas.addEventListener('mouseleave',function(){tlHover=false;canvas.style.cursor=''});
+canvas.addEventListener('click',function(e){var p=canvasLocal(e);if(hasSong&&p.y<=TL_HIT&&songEnd>0)seekTo(p.x/p.w*songEnd)});
+
+/* Particle offscreen canvas (잔상 트레일용) */
+var pCv=document.createElement('canvas'),pCx=pCv.getContext('2d');
+var prevW=0,prevH=0;
+
+/* 흰건반/검은건반 색상 분리 */
+var COL={
+    right:'#3b82f6', rightDark:'#1e3a8a',  rightHit:'#22d3ee',rightGlow:'#22d3ee',
+    left:'#7c3aed',  leftDark:'#4c1d95',   leftHit:'#a78bfa', leftGlow:'#8b5cf6'
+};
+function noteBaseCol(n){
+    var bk=keyData[n.note]&&keyData[n.note].black;
+    if(n.hand==='left')return bk?COL.leftDark:COL.left;
+    return bk?COL.rightDark:COL.right}
+function noteHitCol(n){return n.hand==='left'?COL.leftHit:COL.rightHit}
+function noteGlowCol(n){return n.hand==='left'?COL.leftGlow:COL.rightGlow}
+function isNoteActive(n){if(handMode==='both')return true;if(n.hand==='both')return true;return n.hand===handMode}
+
+/* 한글 음이름 */
+var NOTE_KR=['도','','레','','미','파','','솔','','라','','시'];
+var NOTE_KR_B=['','도#','','레#','','','파#','','솔#','','라#',''];
+
+/* ── Stellar Burst Particle Engine (팡팡팡.txt 기반) ── */
+function spawnParticles(note,color,count){
+    count=count||30;var ki=getK(note,canvas.width),x=ki.x,y=canvas.height-130;
+    var ff=visualMode===2;
+    for(var i=0;i<count;i++){
+        particles.push({
+            x:x,y:y,
+            vx:(Math.random()-0.5)*12,
+            vy:ff?-(Math.random()*8+3):(Math.random()-0.7)*15,
+            life:1.0,
+            decay:Math.random()*0.015+0.005,
+            color:color,
+            r:Math.random()*3+1,
+            ff:ff,
+            friction:0.96
+        });
+    }
+}
+function addJudgment(t,x,c){judgments.push({text:t,x:x,offset:0,life:1.0,color:c})}
+
+/* hex → rgba 변환 (gradient용) */
+function hexA(hex,a){if(hex.charAt(0)!=='#')return hex;return'rgba('+parseInt(hex.slice(1,3),16)+','+parseInt(hex.slice(3,5),16)+','+parseInt(hex.slice(5,7),16)+','+a+')'}
+
+function comboTier(){if(combo>=40)return 4;if(combo>=20)return 3;if(combo>=10)return 2;if(combo>=5)return 1;return 0}
+var TIER_AMB=[null,'251,191,36','249,115,22','236,72,153','139,92,246'];
+
+/* ══════════════════════════════════════
+   SOUND ENGINE
+   ══════════════════════════════════════ */
+function soundNoteOn(n,v){v=v||80;if(midiOutput){try{midiOutput.send([0x90,n,v]);return}catch(e){}}synthOn(n,v)}
+function soundNoteOff(n){if(midiOutput){try{midiOutput.send([0x80,n,0]);return}catch(e){}}synthOff(n)}
+function soundAllOff(){Object.keys(voices).forEach(function(k){synthOff(parseInt(k))});if(midiOutput){try{for(var c=0;c<16;c++)midiOutput.send([0xB0+c,123,0])}catch(e){}}}
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}
+function synthOn(n,v){initAudio();if(voices[n])synthOff(n);var ks=Object.keys(voices);if(ks.length>=MAX_VOICES)synthOff(parseInt(ks[0]));
+    var f=440*Math.pow(2,(n-69)/12),now=audioCtx.currentTime,g=(v/127)*0.22;
+    var mod=audioCtx.createOscillator();mod.type='sine';mod.frequency.value=f*2;
+    var md=audioCtx.createGain();md.gain.value=f*0.4;mod.connect(md);
+    var car=audioCtx.createOscillator();car.type='triangle';car.frequency.value=f;md.connect(car.frequency);
+    var env=audioCtx.createGain();env.gain.setValueAtTime(0,now);env.gain.linearRampToValueAtTime(g,now+0.008);env.gain.exponentialRampToValueAtTime(g*0.55,now+0.12);
+    car.connect(env);env.connect(audioCtx.destination);car.start(now);mod.start(now);
+    voices[n]={carrier:car,mod:mod,env:env}}
+function synthOff(n){var v=voices[n];if(!v)return;var now=audioCtx.currentTime;
+    try{v.env.gain.cancelScheduledValues(now);v.env.gain.setValueAtTime(v.env.gain.value,now);v.env.gain.exponentialRampToValueAtTime(0.001,now+0.25);v.carrier.stop(now+0.3);v.mod.stop(now+0.3)}catch(e){}delete voices[n]}
+
+/* ══════════════════════════════════════
+   MIDI CONNECTION
+   ══════════════════════════════════════ */
+function registerMIDIInput(i){
+    /* onmidimessage 하나만 사용 — addEventListener까지 쓰면 메시지가 두 번 처리됨 */
+    function attach(port){port.onmidimessage=onMIDI}
+    try{i.open().then(function(p){attach(p)}).catch(function(){attach(i)})}catch(e){attach(i)}
+}
+
+function setupMIDIPorts(a){
+    var inputCount=0,inputNames=[];
+    a.inputs.forEach(function(i){
+        if(i.state==='disconnected')return;
+        registerMIDIInput(i);
+        inputCount++;inputNames.push(i.name||'MIDI In');
+    });
+    midiOutput=null;
+    a.outputs.forEach(function(o){if(!midiOutput&&o.state!=='disconnected')midiOutput=o});
+    document.getElementById('fSound').textContent=midiOutput?'MIDI OUT':'SYNTH';
+    var msg=inputCount>0?'Connected: '+inputNames.join(', '):'Connected (입력장치 없음 — USB 연결 후 Reconnect)';
+    document.getElementById('fStatus').textContent=msg;
+    document.getElementById('hStatus').textContent=msg;
+    document.getElementById('hDot').className='dot '+(inputCount>0?'on':'off');
+    document.getElementById('fDot').className='dot '+(inputCount>0?'on':'off');
+}
+
+function connectMIDI(){
+    if(usbMidiMode){connectWebUSBMIDI();return}
+    if(!navigator.requestMIDIAccess){
+        if(navigator.usb){usbMidiMode=true;connectWebUSBMIDI()}
+        else showErr('이 브라우저는 MIDI를 지원하지 않습니다.');
+        return;
+    }
+    if(midiAccess){setupMIDIPorts(midiAccess);return}
+    navigator.requestMIDIAccess({sysex:false}).then(function(a){
+        midiAccess=a;
+        setupMIDIPorts(a);
+        /* 장치 연결/해제 시 재설정 — open()이 일으키는 연쇄 이벤트는 debounce로 묶음 */
+        var stT=null;
+        a.onstatechange=function(){clearTimeout(stT);stT=setTimeout(function(){setupMIDIPorts(a)},150)};
+    }).catch(function(err){
+        showErr('MIDI 오류: '+(err&&(err.message||err.name)||'unknown')+' → Connect 버튼 다시 클릭');
+        setStatus('Error');
+        usbMidiMode=true;
+        document.getElementById('btnConn').lastChild.textContent='USB 연결';
+    })
+}
+
+/* ══════════════════════════════════════
+   WebUSB MIDI FALLBACK
+   ══════════════════════════════════════ */
+var usbMidiMode=false,usbMidiDevice=null;
+
+async function connectWebUSBMIDI(){
+    if(!navigator.usb){showErr('WebUSB 미지원 브라우저');return}
+    try{
+        var devices=await navigator.usb.getDevices();
+        var device=devices.length>0?devices[0]:await navigator.usb.requestDevice({filters:[]});
+        if(!device){return}
+        if(!device.opened)await device.open();
+        if(device.configuration===null)await device.selectConfiguration(1);
+
+        var midiIface=null,epIn=null;
+        outer:for(var iface of device.configuration.interfaces){
+            for(var alt of iface.alternates){
+                if(alt.interfaceClass===1&&alt.interfaceSubclass===3){
+                    midiIface=iface;
+                    for(var ep of alt.endpoints){if(ep.direction==='in'&&ep.type==='bulk'){epIn=ep;break outer}}
+                }
+            }
+        }
+        if(!epIn){
+            outer2:for(var iface of device.configuration.interfaces){
+                for(var alt of iface.alternates){
+                    for(var ep of alt.endpoints){if(ep.direction==='in'&&ep.type==='bulk'){midiIface=iface;epIn=ep;break outer2}}
+                }
+            }
+        }
+        if(!midiIface||!epIn){showErr('USB MIDI 인터페이스 없음');return}
+        try{await device.claimInterface(midiIface.interfaceNumber)}catch(e){}
+
+        usbMidiDevice=device;
+        setStatus('Connected');
+        document.getElementById('hStatus').textContent='USB MIDI: '+device.productName;
+        document.getElementById('btnConn').lastChild.textContent='Reconnect';
+        readUsbMidi(device,epIn);
+    }catch(e){
+        if(e.name!=='NotFoundError')showErr('WebUSB: '+(e.message||e.name));
+    }
+}
+
+async function readUsbMidi(device,ep){
+    while(usbMidiDevice===device){
+        try{
+            var res=await device.transferIn(ep.endpointNumber,64);
+            if(res.status!=='ok')continue;
+            var d=new Uint8Array(res.data.buffer);
+            for(var i=0;i+3<d.length;i+=4){
+                var cin=d[i]&0x0F;
+                if(cin<2)continue;
+                onMIDI({data:new Uint8Array([d[i+1],d[i+2],d[i+3]])});
+            }
+        }catch(e){break}
+    }
+}
+
+var midiMsgCount=0;
+function onMIDI(msg){
+    midiMsgCount++;
+    document.getElementById('fMidiCount').textContent=midiMsgCount;
+    var di=document.getElementById('diagMidiInfo');
+    if(di)di.textContent='수신된 신호: '+midiMsgCount+'회 | 마지막: ['+Array.from(msg.data).join(',')+']';
+    var cmd=msg.data[0],note=msg.data[1],vel=msg.data[2];
+    var noteOn=cmd>=144&&cmd<=159&&vel>0,noteOff=(cmd>=128&&cmd<=143)||(cmd>=144&&vel===0);
+    if(noteOn){
+        if(isCalibrating){if(calibStep===0){bounds.left=note;calibStep=1;refreshCalibUI()}else{bounds.right=note;closeCalib()}return}
+        keyDown(note);
+    }else if(noteOff)keyUp(note)}
+
+/* 실제 건반·화면 터치 건반 공통 */
+function keyDown(note){activeNotes.add(note);if(!hasSong)spawnParticles(note,'#22d3ee');else judgePress(note);refreshSignal()}
+function keyUp(note){activeNotes.delete(note);refreshSignal()}
+
+/* ══════════════════════════════════════
+   JUDGEMENT — 건반을 "누른 순간" 1회만 판정
+   (누르고 있기만 해서 연속 HIT 되던 문제 수정)
+   ══════════════════════════════════════ */
+function judgePress(note){
+    if(!hasSong||isPaused||currentPos<-GREAT_MS*playbackRate)return;
+    var best=null,bestD=Infinity;
+    for(var i=0;i<midiNotes.length;i++){var n=midiNotes[i];
+        if(n.time-currentPos>GREAT_MS*playbackRate)break; /* time 정렬 → 이후는 볼 필요 없음 */
+        if(n.note!==note||n.hit||n.missed||n.skipped||!isNoteActive(n))continue;
+        var d=Math.abs(n.time-currentPos)/playbackRate; /* 실제 시간 ms */
+        if(d<=GREAT_MS&&d<bestD){best=n;bestD=d}}
+    if(!best)return;
+    best.hit=true;combo++;if(combo>maxCombo)maxCombo=combo;
+    var x=getK(best.note,canvas.width).x,pMult=1+comboTier()*0.6;
+    if(bestD<=PERFECT_MS){score+=100;stats.perfect++;addJudgment('PERFECT',x,'#22d3ee');spawnParticles(best.note,'#fbbf24',Math.floor(20*pMult))}
+    else{score+=50;stats.great++;addJudgment('GREAT',x,'#8b5cf6');spawnParticles(best.note,noteGlowCol(best),Math.floor(12*pMult))}
+    updateHUD()}
+
+function registerMiss(n){n.missed=true;combo=0;stats.miss++;addJudgment('MISS',getK(n.note,canvas.width).x,'#ef4444');updateHUD()}
+
+/* ══════════════════════════════════════
+   UI HELPERS
+   ══════════════════════════════════════ */
+function setStatus(s){midiStatus=s;var on=s==='Connected';
+    document.getElementById('hDot').className='dot '+(on?'on':'off');
+    document.getElementById('fDot').className='dot '+(on?'on':'off');
+    document.getElementById('hStatus').textContent=on?'System Ready: '+bounds.left+'-'+bounds.right:'Hardware Disconnected';
+    document.getElementById('fStatus').textContent=s;document.getElementById('fRange').textContent=bounds.left+' ~ '+bounds.right;
+    document.getElementById('btnConn').lastChild.textContent=on?'Reconnect':'Connect'}
+function showErr(t){document.getElementById('errMsg').textContent=t;document.getElementById('errBar').classList.remove('hidden');setTimeout(function(){document.getElementById('errBar').classList.add('hidden')},5000)}
+function openCalib(){isCalibrating=true;calibStep=0;refreshCalibUI();document.getElementById('calibOverlay').classList.remove('hidden')}
+function closeCalib(){isCalibrating=false;calibStep=0;document.getElementById('calibOverlay').classList.add('hidden');rebuildKeys();
+    document.getElementById('fRange').textContent=bounds.left+' ~ '+bounds.right;
+    if(midiStatus==='Connected')document.getElementById('hStatus').textContent='System Ready: '+bounds.left+'-'+bounds.right}
+function refreshCalibUI(){document.getElementById('calibTarget').textContent=calibStep===0?'왼쪽 끝':'오른쪽 끝';document.getElementById('cd0').className='cdot'+(calibStep===0?' active':'');document.getElementById('cd1').className='cdot'+(calibStep===1?' active':'')}
+function togglePause(){if(resultShown){restartSong();return}setPaused(!isPaused)}
+function refreshSignal(){document.getElementById('sigBadge').className='signal'+(activeNotes.size>0?' on':'')}
+function updateHUD(){document.getElementById('scoreVal').textContent=score.toLocaleString();if(combo>=2){document.getElementById('comboBox').classList.remove('hidden');document.getElementById('comboVal').textContent=combo}else document.getElementById('comboBox').classList.add('hidden')}
+function setPlayMode(m){playMode=m;document.getElementById('mWait').className='cbtn'+(m==='wait'?' on':'');document.getElementById('mPlay').className='cbtn'+(m==='play'?' on':'')}
+function setHand(m){handMode=m;document.getElementById('hBoth').className='cbtn'+(m==='both'?' on':'');document.getElementById('hRight').className='cbtn'+(m==='right'?' on':'');document.getElementById('hLeft').className='cbtn'+(m==='left'?' on-l':'')}
+function setSpeed(v){playbackRate=parseInt(v)/100;document.getElementById('spdVal').textContent=playbackRate.toFixed(2).replace(/0$/,'')+'x'}
+function setVisual(m){visualMode=m;document.getElementById('v1').className='cbtn'+(m===1?' on':'');document.getElementById('v2').className='cbtn'+(m===2?' on':'');document.getElementById('v3').className='cbtn'+(m===3?' on':'')}
+function toggleAuto(){autoPlay=!autoPlay;if(!autoPlay)autoActiveNotes.clear();document.getElementById('btnAuto').className='cbtn'+(autoPlay?' on':'')}
+function setLoopPt(p){if(p==='a')loopA=loopA>=0?-1:Math.max(0,currentPos);else loopB=loopB>=0?-1:Math.max(0,currentPos);if(loopA>=0&&loopB>=0&&loopA>loopB){var t=loopA;loopA=loopB;loopB=t}loopEnabled=loopA>=0&&loopB>=0;refreshLoopUI()}
+function toggleLoop(){if(loopA<0||loopB<0)return;loopEnabled=!loopEnabled;refreshLoopUI()}
+function refreshLoopUI(){document.getElementById('btnLA').className='cbtn'+(loopA>=0?' loop-set':'');document.getElementById('btnLB').className='cbtn'+(loopB>=0?' loop-set':'');document.getElementById('btnLT').className='cbtn'+(loopEnabled?' loop-on':'')}
+
+/* ══════════════════════════════════════
+   VIRTUAL MOUSE
+   ══════════════════════════════════════ */
+function toggleMouseMode(){
+    mouseMode=!mouseMode;
+    var cur=document.getElementById('vCursor');
+    var badge=document.getElementById('vMouseBadge');
+    var btn=document.getElementById('btnMouse');
+    if(mouseMode){
+        vcX=window.innerWidth/2;vcY=window.innerHeight/2;
+        cur.style.left=vcX+'px';cur.style.top=vcY+'px';
+        cur.classList.remove('hidden');badge.classList.add('on');
+        if(btn)btn.classList.add('active');
+        if(sidebarOpen)toggleSidebar();
+    }else{
+        cur.classList.add('hidden');badge.classList.remove('on');
+        if(btn)btn.classList.remove('active');
+    }
+}
+
+function vcMove(dx,dy,fast){
+    var step=fast?48:12;
+    vcX=Math.max(0,Math.min(window.innerWidth-1,vcX+dx*step));
+    vcY=Math.max(0,Math.min(window.innerHeight-1,vcY+dy*step));
+    var cur=document.getElementById('vCursor');
+    cur.style.left=vcX+'px';cur.style.top=vcY+'px';
+}
+
+function vcClick(){
+    /* 커서를 잠깐 숨겨서 elementFromPoint가 커서 뒤 요소를 찾게 함 */
+    var cur=document.getElementById('vCursor');
+    cur.style.visibility='hidden';
+    var el=document.elementFromPoint(vcX,vcY);
+    cur.style.visibility='';
+    if(!el)return;
+    /* label 안의 file input 트리거 */
+    if(el.tagName==='LABEL'||el.closest('label')){
+        var lbl=el.tagName==='LABEL'?el:el.closest('label');
+        var inp=lbl.querySelector('input[type=file]');
+        if(inp){inp.click();return}
+    }
+    /* 캔버스는 좌표가 필요하므로 실제 위치를 담은 클릭 이벤트로 전달 (타임라인 이동용) */
+    if(el===canvas){el.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:vcX,clientY:vcY}));return}
+    el.click();
+}
+
+/* ══════════════════════════════════════
+   SIDEBAR + AUTO-LOAD
+   ══════════════════════════════════════ */
+function toggleSidebar(){sidebarOpen=!sidebarOpen;document.getElementById('sidebar').className='sb'+(sidebarOpen?' open':'');document.getElementById('sbBack').className='sb-backdrop'+(sidebarOpen?' open':'')}
+
+/* 곡 목록 = 기본곡(songs.js 또는 midi/ 폴더) + 태블릿에서 추가한 곡(IndexedDB) */
+var builtinSongs=[],userSongs=[];
+function rebuildLibrary(){
+    midiFiles=builtinSongs.concat(userSongs);
+    populateSidebar();
+    document.getElementById('songCount').textContent=midiFiles.length?midiFiles.length+' songs':''}
+
+function populateSidebar(){
+    var list=document.getElementById('songList');list.innerHTML='';
+    if(!midiFiles.length){
+        var p=document.createElement('p');p.style.cssText='padding:18px 14px;font-size:12px;color:#475569;line-height:1.7';
+        p.textContent='아직 곡이 없어요. 위의 「곡 추가」로 .mid 파일을 넣어주세요.';list.appendChild(p);return}
+    midiFiles.forEach(function(mf,idx){
+        var row=document.createElement('div');row.className='sb-row';
+        var btn=document.createElement('button');btn.className='sb-item';
+        btn.setAttribute('tabindex','0');
+        btn.textContent=mf.name.replace(/\.midi?$/i,'');
+        if(mf.user){var tg=document.createElement('span');tg.className='sb-tag';tg.textContent='MY';btn.appendChild(tg)}
+        btn.onclick=function(){loadSong(idx)};row.appendChild(btn);
+        if(mf.user){
+            var del=document.createElement('button');del.className='sb-del';del.setAttribute('tabindex','-1');del.title='삭제';del.textContent='×';
+            del.onclick=function(ev){ev.stopPropagation();if(confirm('「'+btn.firstChild.textContent+'」 곡을 목록에서 지울까요?'))deleteUserSong(mf.id)};
+            row.appendChild(del)}
+        list.appendChild(row)});
+    if(currentSongIdx>=0)highlightSong(currentSongIdx)}
+
+function highlightSong(idx){
+    currentSongIdx=idx;
+    var items=document.querySelectorAll('#songList .sb-item');items.forEach(function(it){it.classList.remove('active')});
+    if(items[idx])items[idx].classList.add('active')}
+
+/* ── IndexedDB: 태블릿에 곡 저장 (앱을 껐다 켜도 유지) ── */
+var DB_NAME='astral-harmony',DB_STORE='songs';
+function openDB(){return new Promise(function(res,rej){
+    if(!window.indexedDB){rej(new Error('no idb'));return}
+    var rq=indexedDB.open(DB_NAME,1);
+    rq.onupgradeneeded=function(){rq.result.createObjectStore(DB_STORE,{keyPath:'id',autoIncrement:true})};
+    rq.onsuccess=function(){res(rq.result)};rq.onerror=function(){rej(rq.error)}})}
+function dbTx(mode,fn){return openDB().then(function(db){return new Promise(function(res,rej){
+    var tx=db.transaction(DB_STORE,mode),st=tx.objectStore(DB_STORE),out=fn(st);
+    tx.oncomplete=function(){res(out&&out.result!==undefined?out.result:out)};tx.onerror=function(){rej(tx.error)}})})}
+function loadUserSongs(){
+    return dbTx('readonly',function(st){return st.getAll()}).then(function(rows){
+        userSongs=(rows||[]).map(function(r){return{name:r.name,buf:r.data,id:r.id,user:true}})
+            .sort(function(a,b){return a.name.localeCompare(b.name,'ko')});
+        rebuildLibrary()}).catch(function(){})}
+function addUserSongs(files){
+    var jobs=[];
+    for(var i=0;i<files.length;i++)(function(f){
+        if(!/\.midi?$/i.test(f.name)&&!/midi/i.test(f.type))return;
+        jobs.push(f.arrayBuffer().then(function(buf){
+            try{new Midi(buf)}catch(e){showErr('MIDI 파일이 아니에요: '+f.name);return}
+            return dbTx('readwrite',function(st){return st.add({name:f.name,data:buf,added:Date.now()})})}))})(files[i]);
+    if(!jobs.length){showErr('.mid 파일을 선택해주세요');return}
+    Promise.all(jobs).then(loadUserSongs).catch(function(e){showErr('저장 실패: '+(e&&e.message||e))})}
+function deleteUserSong(id){
+    if(currentSongIdx>=0&&midiFiles[currentSongIdx]&&midiFiles[currentSongIdx].id===id)currentSongIdx=-1;
+    dbTx('readwrite',function(st){return st.delete(id)}).then(loadUserSongs)}
+
+/* ── midi/ 폴더 자동 스캔 ── */
+function autoScanFolder(){
+    fetch('./midi/')
+    .then(function(r){if(!r.ok)throw new Error(r.status);return r.text()})
+    .then(function(html){
+        var matches=[],seen={},re=/href="([^"]+)"/gi,m;
+        while((m=re.exec(html))!==null){
+            var raw=m[1];
+            if(!raw.match(/\.midi?($|\?)/i))continue;
+            var fname=decodeURIComponent(raw.split('/').pop().split('?')[0]);
+            if(!fname||seen[fname])continue;
+            seen[fname]=true;
+            matches.push({name:fname,url:'./midi/'+raw.split('/').pop()});
+        }
+        if(matches.length>0&&!builtinSongs.length){builtinSongs=matches;rebuildLibrary()}
+    })
+    .catch(function(){});
+}
+
+/* songs.js에서 자동 로드 (start.py로 생성됨) — 없으면 midi/ 폴더 스캔 시도 */
+if(typeof SONG_DATA!=='undefined'&&SONG_DATA.length>0){
+    builtinSongs=SONG_DATA.map(function(s){return{name:s.name,b64:s.data}})}
+else autoScanFolder();
+rebuildLibrary();
+loadUserSongs();
+
+/* 「곡 추가」 — 태블릿 파일에서 골라 저장 */
+document.getElementById('folderInput').addEventListener('change',function(e){
+    addUserSongs(e.target.files);e.target.value=''});
+
+function loadSong(idx){
+    var mf=midiFiles[idx];
+    if(mf.b64){
+        var bin=atob(mf.b64),bytes=new Uint8Array(bin.length);
+        for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+        parseMidiData(bytes.buffer);highlightSong(idx);
+    }else if(mf.buf){
+        try{parseMidiData(mf.buf);highlightSong(idx)}catch(e){showErr('곡을 읽지 못했어요: '+mf.name)}
+    }else if(mf.url){
+        fetch(mf.url)
+        .then(function(r){return r.arrayBuffer()})
+        .then(function(buf){parseMidiData(buf);highlightSong(idx)})
+        .catch(function(){showErr('파일 로드 실패: '+mf.name)});
+    }else if(mf.file){
+        var reader=new FileReader();
+        reader.onload=function(ev){parseMidiData(ev.target.result);highlightSong(idx)};
+        reader.readAsArrayBuffer(mf.file);
+    }
+    if(sidebarOpen)toggleSidebar()}
+
+/* ══════════════════════════════════════
+   FILE UPLOAD + MIDI PARSER
+   ══════════════════════════════════════ */
+
+function parseMidiData(buf){
+    var midi=new Midi(buf);
+    var trackMap=[];midi.tracks.forEach(function(tr,i){if(tr.notes.length>0)trackMap.push(i)});
+    hasHands=trackMap.length>=2;var rIdx=trackMap[0],lIdx=trackMap.length>1?trackMap[1]:-1;
+    midiNotes=[];
+    midi.tracks.forEach(function(tr,i){
+        var hand='both';if(hasHands){if(i===rIdx)hand='right';else if(i===lIdx)hand='left';else return}
+        tr.notes.forEach(function(n){midiNotes.push({note:n.midi,time:n.time*1000,duration:n.duration*1000,hit:false,missed:false,skipped:false,hand:hand,sounded:false,soundOff:false})})});
+    midiNotes.sort(function(a,b){return a.time-b.time});
+    songEnd=0;midiNotes.forEach(function(n){if(n.time+n.duration>songEnd)songEnd=n.time+n.duration});
+    loopA=-1;loopB=-1;loopEnabled=false;refreshLoopUI();
+    restartSong()}
+
+/* 처음부터 다시 (Retry 겸용) */
+function restartSong(){
+    if(!midiNotes.length)return;
+    midiNotes.forEach(function(n){n.hit=false;n.missed=false;n.skipped=false;n.sounded=false;n.soundOff=false});
+    soundAllOff();autoActiveNotes.clear();currentPos=-LEAD_IN;resetScore();judgments=[];
+    hasSong=true;hideResult();setPaused(false);
+    document.getElementById('diagOverlay').classList.add('hidden');document.getElementById('hudBox').classList.remove('hidden')}
+
+function resetScore(){score=0;combo=0;maxCombo=0;stats={perfect:0,great:0,miss:0};updateHUD()}
+function setPaused(p){isPaused=p;document.getElementById('icoPlay').style.display=p?'':'none';document.getElementById('icoPause').style.display=p?'none':'';if(p)soundAllOff();else lastTime=performance.now()}
+
+/* ══════════════════════════════════════
+   SEEK — 타임라인 클릭 / 리모컨 되감기·빨리감기
+   ══════════════════════════════════════ */
+function seekTo(pos){
+    if(!hasSong||!midiNotes.length)return;
+    pos=Math.max(-LEAD_IN,Math.min(pos,songEnd));
+    soundAllOff();autoActiveNotes.clear();judgments=[];combo=0;updateHUD();
+    var cut=pos-GREAT_MS*playbackRate;
+    midiNotes.forEach(function(n){
+        n.hit=false;n.missed=false;
+        n.skipped=n.time<cut;           /* 건너뛴 구간은 판정 대상에서 제외 */
+        n.sounded=n.soundOff=n.time<pos}); /* 이미 지난 음은 다시 울리지 않게 */
+    currentPos=pos;hideResult();lastTime=performance.now()}
+function seekBy(ms){seekTo(currentPos+ms)}
+
+/* ══════════════════════════════════════
+   RESULT SCREEN
+   ══════════════════════════════════════ */
+function showResult(){
+    resultShown=true;setPaused(true);
+    var judged=stats.perfect+stats.great+stats.miss;
+    var acc=judged?Math.round((stats.perfect+stats.great*0.5)/judged*1000)/10:0;
+    var grade=acc>=95?'S':acc>=85?'A':acc>=70?'B':acc>=50?'C':'D';
+    document.getElementById('rGrade').textContent=judged?grade:'-';
+    document.getElementById('rScore').textContent=score.toLocaleString();
+    document.getElementById('rAcc').textContent=judged?acc+'%':'-';
+    document.getElementById('rCombo').textContent=maxCombo;
+    document.getElementById('rPerfect').textContent=stats.perfect;
+    document.getElementById('rGreat').textContent=stats.great;
+    document.getElementById('rMiss').textContent=stats.miss;
+    document.getElementById('resultOverlay').classList.remove('hidden');
+    setTimeout(function(){document.getElementById('btnRetry').focus()},50)}
+function hideResult(){resultShown=false;document.getElementById('resultOverlay').classList.add('hidden')}
+function resultToList(){hideResult();if(!sidebarOpen)toggleSidebar();
+    setTimeout(function(){var a=document.querySelector('#songList .sb-item.active')||document.querySelector('.sb-item');if(a)a.focus()},350)}
+
+/* ══════════════════════════════════════
+   RENDER LOOP
+   ══════════════════════════════════════ */
+function draw(){
+    var now=performance.now(),dt=now-lastTime;lastTime=now;
+
+    /* Canvas sizing — 메인은 매 프레임 클리어, 파티클은 리사이즈 시에만 */
+    /* 크기가 바뀔 때만 버퍼 재할당 (매 프레임 재할당 → TV에서 성능 저하) */
+    var cw=canvas.clientWidth,ch=canvas.clientHeight;
+    if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+    if(pCv.width!==cw||pCv.height!==ch){pCv.width=cw;pCv.height=ch}
+    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+    var W=canvas.width,H=canvas.height,judgeY=H-130,speed=NOTE_SPEED;
+    var cTier=comboTier();
+
+    /* ── BG (매 프레임 완전 클리어) ── */
+    ctx.fillStyle='#050508';ctx.fillRect(0,0,W,H);
+    if(cTier>0){var pulse=0.6+0.4*Math.sin(now*0.003),inten=(0.025+cTier*0.012)*pulse;
+        var ag=ctx.createRadialGradient(W/2,judgeY,30,W/2,judgeY,H*0.85);
+        ag.addColorStop(0,'rgba('+TIER_AMB[cTier]+','+inten+')');ag.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle=ag;ctx.fillRect(0,0,W,H);
+        if(cTier>=4){var eg=ctx.createLinearGradient(0,0,0,H);eg.addColorStop(0,'rgba(139,92,246,.04)');eg.addColorStop(0.5,'rgba(0,0,0,0)');eg.addColorStop(1,'rgba(139,92,246,.06)');ctx.fillStyle=eg;ctx.fillRect(0,0,W,H)}}
+
+    /* ── Timeline ── */
+    if(hasSong&&midiNotes.length>0){var prog=Math.max(0,currentPos)/(songEnd||1),tlH=tlHover?8:3;
+        ctx.fillStyle='rgba(255,255,255,'+(tlHover?.1:.04)+')';ctx.fillRect(0,0,W,tlH);ctx.fillStyle='rgba(34,211,238,'+(tlHover?.6:.3)+')';ctx.fillRect(0,0,W*Math.min(prog,1),tlH);
+        if(loopA>=0){ctx.fillStyle='#fbbf24';ctx.fillRect((loopA/songEnd)*W-1,0,2,6)}
+        if(loopB>=0){ctx.fillStyle='#fbbf24';ctx.fillRect((loopB/songEnd)*W-1,0,2,6)}
+        if(loopEnabled&&loopA>=0&&loopB>=0){ctx.fillStyle='rgba(251,191,36,.06)';ctx.fillRect((loopA/songEnd)*W,0,((loopB-loopA)/songEnd)*W,H)}}
+
+    /* ══ Stellar Burst Particle Layer (오프스크린 캔버스) ══ */
+    /* 잔상 트레일: 완전 클리어 대신 반투명 검정 덮기 → 파티클이 꼬리를 남김 */
+    pCx.fillStyle='rgba(5,5,8,0.15)';
+    pCx.fillRect(0,0,W,H);
+
+    /* Additive blending: 겹칠수록 밝아지는 불꽃 효과 */
+    pCx.globalCompositeOperation='lighter';
+
+    particles=particles.filter(function(p){return p.life>0});
+    for(var i=0;i<particles.length;i++){var p=particles[i];
+        var fr=p.friction||1;
+        p.vx*=fr;p.vy*=fr;
+        if(p.ff){p.vy-=0.05}else{p.vy+=0.2}
+        p.x+=p.vx;p.y+=p.vy;p.life-=p.decay;
+
+        /* 글로우: shadowBlur 대신 큰 반투명 원 (GPU 부하 제로) */
+        pCx.fillStyle=p.color;
+        pCx.globalAlpha=p.life*0.2;
+        pCx.beginPath();pCx.arc(p.x,p.y,p.r*3.5,0,Math.PI*2);pCx.fill();
+        pCx.globalAlpha=p.life;
+        pCx.beginPath();pCx.arc(p.x,p.y,p.r,0,Math.PI*2);pCx.fill();
+    }
+    pCx.globalAlpha=1;
+    pCx.globalCompositeOperation='source-over';
+
+    /* 파티클 레이어를 메인 캔버스에 합성 (additive) */
+    ctx.globalCompositeOperation='lighter';
+    ctx.drawImage(pCv,0,0);
+    ctx.globalCompositeOperation='source-over';
+
+    /* ── Notes ── */
+    /* Miss 판정 (Play 모드) — 화면 밖 노트도 포함, 시간 기준 */
+    if(playMode==='play'&&!autoPlay&&!isPaused){
+        var missLine=currentPos-GREAT_MS*playbackRate;
+        for(var i=0;i<midiNotes.length;i++){var n=midiNotes[i];
+            if(n.time>=missLine)break;
+            if(!n.hit&&!n.missed&&!n.skipped&&isNoteActive(n))registerMiss(n)}}
+
+    for(var i=0;i<midiNotes.length;i++){var n=midiNotes[i];
+        var ki=getK(n.note,W),x=ki.x,noteW=ki.w*0.72;
+        var y=judgeY-(n.time-currentPos)*speed,h=Math.max(n.duration*speed,8);
+        if(y+h<-100||y>H)continue;
+        var active=isNoteActive(n),ghost=!active;
+        var nCol=noteBaseCol(n),hCol=noteHitCol(n),gCol=noteGlowCol(n);
+
+        /* Firefly: sustained sparkle on held notes (불꽃 잔불) */
+        if(visualMode===2&&n.hit&&!n.missed&&activeNotes.has(n.note)&&y>=judgeY-60&&y<=judgeY+30&&Math.random()<0.25){
+            particles.push({x:x+(Math.random()-0.5)*noteW,y:judgeY,vx:(Math.random()-0.5)*3,vy:-(Math.random()*6+2),life:1,decay:Math.random()*0.012+0.005,color:gCol,r:Math.random()*2.5+1,ff:true,friction:0.97})}
+
+        /* ════ Cinematic Light Trail Renderer ════ */
+        if(ghost){
+            ctx.globalAlpha=0.06;ctx.fillStyle=nCol;
+            ctx.beginPath();ctx.moveTo(x-noteW*0.12,y);ctx.lineTo(x+noteW*0.12,y);ctx.lineTo(x+noteW*0.25,y+h);ctx.lineTo(x-noteW*0.25,y+h);ctx.fill();
+            ctx.globalAlpha=1;
+        }else if(n.missed){
+            ctx.globalAlpha=0.15;ctx.fillStyle='#ef4444';
+            var rad2=Math.min(noteW/2,10);ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x-noteW/2,y,noteW,h,rad2);else ctx.rect(x-noteW/2,y,noteW,h);ctx.fill();
+            ctx.globalAlpha=1;
+        }else{
+            var col=n.hit?hCol:nCol,glw=n.hit?gCol:nCol;
+            /* Firefly wobble */
+            var wx=x;
+            if(visualMode===2&&h>15)wx+=Math.sin(now*0.004+n.note*0.5+y*0.008)*1.5;
+
+            /* Taper ratio (head=top, wide → tail=bottom, narrow) */
+            var headW=noteW,tailR=visualMode===3?0.15:visualMode===2?0.4:0.5,tailW=headW*tailR;
+            var isShort=h<15;
+
+            if(isShort){
+                ctx.fillStyle=col;var rr=Math.min(headW/2,h/2);
+                ctx.beginPath();if(ctx.roundRect)ctx.roundRect(wx-headW/2,y,headW,h,rr);else ctx.rect(wx-headW/2,y,headW,h);ctx.fill();
+            }else{
+                /* ── 1. Luminous Tail ──
+                   head(넓고 밝음)=아래(y+h, 판정선 쪽)
+                   tail(좁고 희미)=위(y, 뒤따라오는 방향) */
+                var tg=ctx.createLinearGradient(0,y,0,y+h);
+                var aH=n.hit?0.85:0.65;
+                tg.addColorStop(0,hexA(col,0.02));
+                tg.addColorStop(0.65,hexA(col,aH*0.55));
+                tg.addColorStop(1,hexA(col,aH));
+                ctx.fillStyle=tg;
+                ctx.beginPath();
+                ctx.moveTo(wx-tailW/2,y);ctx.lineTo(wx+tailW/2,y);
+                ctx.lineTo(wx+headW/2,y+h);ctx.lineTo(wx-headW/2,y+h);
+                ctx.fill();
+
+                if(visualMode!==2){
+                    ctx.strokeStyle=hexA(col,0.18);ctx.lineWidth=0.5;
+                    ctx.beginPath();ctx.moveTo(wx-tailW/2,y);ctx.lineTo(wx-headW/2,y+h);
+                    ctx.moveTo(wx+tailW/2,y);ctx.lineTo(wx+headW/2,y+h);ctx.stroke()}
+
+                if(visualMode===2&&Math.random()<0.02){
+                    var df=Math.random(),dw=tailW+(headW-tailW)*df;
+                    particles.push({x:wx+(Math.random()-0.5)*dw,y:y+df*h,vx:(Math.random()-0.5)*1,vy:-(Math.random()*2+0.5),life:0.7,decay:0.014+Math.random()*0.01,color:col,r:1+Math.random(),ff:true,friction:0.98})}
+            }
+
+            /* ── 2. Energy Head (아래쪽=선두 광원, 판정선 쪽) ── */
+            var hh=Math.min(7,h*0.15);
+            var headY=y+h-hh;
+            ctx.fillStyle=hexA(glw,n.hit?0.1:0.05);
+            ctx.beginPath();ctx.arc(wx,headY+hh/2,headW*0.75,0,Math.PI*2);ctx.fill();
+            ctx.fillStyle=n.hit?'rgba(255,255,255,.75)':'rgba(255,255,255,.45)';
+            ctx.beginPath();if(ctx.roundRect)ctx.roundRect(wx-headW/2,headY,headW,hh,hh/2);else ctx.rect(wx-headW/2,headY,headW,hh);ctx.fill();
+
+            /* ── 3. Hit Glow (판정선에서 수직 네온 빔) ── */
+            if(n.hit&&y+h>judgeY-10&&y<judgeY+50){
+                var bH=50;
+                var bg=ctx.createLinearGradient(0,judgeY,0,judgeY-bH);
+                bg.addColorStop(0,hexA(glw,0.25));bg.addColorStop(1,'transparent');
+                ctx.fillStyle=bg;ctx.fillRect(wx-noteW*0.25,judgeY-bH,noteW*0.5,bH);
+                ctx.fillStyle=hexA(glw,0.45);ctx.fillRect(wx-1,judgeY-bH,2,bH)}
+        }}
+
+    /* ── Playback ── */
+    /* Wait 모드: 아직 안 친 가장 이른 노트에서 정확히 멈춤.
+       화음은 같은 시각의 모든 음을 쳐야 진행 (한 음만 쳐도 넘어가던 문제 수정) */
+    if(!isPaused){
+        var step=Math.min(dt,100)*playbackRate; /* 탭 비활성 후 큰 dt로 튀는 것 방지 */
+        if(playMode==='wait'&&!autoPlay&&midiNotes.length>0){
+            var waitT=null;
+            for(var i=0;i<midiNotes.length;i++){var nn=midiNotes[i];
+                if(nn.hit||nn.missed||nn.skipped||!isNoteActive(nn))continue;
+                if(nn.time>=currentPos-1){waitT=nn.time;break}}
+            if(waitT!==null)step=Math.max(0,Math.min(step,waitT-currentPos))}
+        currentPos+=step}
+
+    /* Section loop */
+    /* 한 바퀴 돌 때마다 점수·콤보도 새로 (구간 연습 회차별 기록) */
+    if(loopEnabled&&loopB>loopA&&currentPos>=loopB){soundAllOff();autoActiveNotes.clear();currentPos=loopA;resetScore();
+        for(var i=0;i<midiNotes.length;i++){var nn=midiNotes[i];if(nn.time>=loopA&&nn.time<=loopB){nn.hit=false;nn.missed=false;nn.skipped=false;nn.sounded=false;nn.soundOff=false}}}
+
+    /* 곡 종료 → 결과 화면 */
+    if(hasSong&&!resultShown&&!isPaused&&!loopEnabled&&midiNotes.length&&currentPos>songEnd+1500)showResult();
+
+    /* Auto-play sound + 건반 활성화 */
+    if((playMode==='play'||autoPlay)&&currentPos>=0&&!isPaused){
+        for(var i=0;i<midiNotes.length;i++){var sn=midiNotes[i];if(!isNoteActive(sn))continue;if(sn.sounded&&sn.soundOff)continue;
+            if(!sn.sounded&&currentPos>=sn.time&&currentPos<sn.time+sn.duration){sn.sounded=true;soundNoteOn(sn.note,80);autoActiveNotes.add(sn.note)}
+            if(sn.sounded&&!sn.soundOff&&currentPos>=sn.time+sn.duration){sn.soundOff=true;soundNoteOff(sn.note);autoActiveNotes.delete(sn.note)}}}
+
+    /* ── Judgments ── */
+    for(var j=judgments.length-1;j>=0;j--){var jd=judgments[j];jd.offset+=1.2;jd.life-=0.018;if(jd.life<=0){judgments.splice(j,1);continue}
+        var jy=judgeY-45-jd.offset,jAlpha=Math.min(jd.life*2,1);ctx.textAlign='center';
+        ctx.globalAlpha=jAlpha;ctx.font='800 16px "Plus Jakarta Sans",sans-serif';ctx.fillStyle=jd.color;ctx.fillText(jd.text,jd.x,jy)}
+    ctx.globalAlpha=1;
+
+    /* ══════════════════════════════════
+       PIANO KEYBOARD — realistic proportions
+       ══════════════════════════════════ */
+    var kbH=130;
+    ctx.fillStyle='#080810';ctx.fillRect(0,judgeY,W,kbH);
+
+    /* Judge line (shadowBlur 제거 → 다중 선으로 글로우) */
+    if(visualMode===3){
+        ctx.strokeStyle='rgba(34,211,238,.08)';ctx.lineWidth=12;ctx.beginPath();ctx.moveTo(0,judgeY);ctx.lineTo(W,judgeY);ctx.stroke();
+        ctx.strokeStyle='rgba(34,211,238,.2)';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,judgeY);ctx.lineTo(W,judgeY);ctx.stroke();
+        ctx.strokeStyle='#22d3ee';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,judgeY);ctx.lineTo(W,judgeY);ctx.stroke();
+    }else{
+        var jA=0.35+cTier*0.08;
+        if(cTier>0){ctx.strokeStyle='rgba(34,211,238,'+(jA*0.3)+')';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(0,judgeY);ctx.lineTo(W,judgeY);ctx.stroke()}
+        ctx.strokeStyle='rgba(34,211,238,'+jA+')';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,judgeY);ctx.lineTo(W,judgeY);ctx.stroke()}
+
+    /* White keys — elegant ivory */
+    var wkR=1.0/numWhiteKeys,wkW=wkR*W;
+    var wIdx=0;
+    for(var m=bounds.left;m<=bounds.right;m++){
+        if(BLACK.indexOf(m%12)>=0)continue;
+        var cx=keyData[m].r*W,kx=wIdx*wkW,on=activeNotes.has(m)||autoActiveNotes.has(m);
+
+        /* key body: ivory gradient */
+        var kg=ctx.createLinearGradient(kx,judgeY+2,kx,judgeY+kbH);
+        if(on){
+            kg.addColorStop(0,'rgba(34,211,238,.35)');kg.addColorStop(0.15,'rgba(34,211,238,.15)');kg.addColorStop(1,'rgba(20,25,40,.6)');
+        }else{
+            kg.addColorStop(0,'#c8ccd4');kg.addColorStop(0.05,'#bfc4cc');kg.addColorStop(0.85,'#a8adb8');kg.addColorStop(1,'#8a8f9a');
+        }
+        ctx.fillStyle=kg;
+        ctx.beginPath();if(ctx.roundRect)ctx.roundRect(kx+0.5,judgeY+2,wkW-1,kbH-3,0,0,3,3);else ctx.rect(kx+0.5,judgeY+2,wkW-1,kbH-3);ctx.fill();
+
+        /* active glow beam */
+        if(on){
+            ctx.fillStyle='#22d3ee';ctx.fillRect(kx+0.5,judgeY,wkW-1,visualMode===3?4:3);
+            var gg=ctx.createLinearGradient(cx,judgeY,cx,judgeY+kbH);gg.addColorStop(0,'rgba(34,211,238,.5)');gg.addColorStop(1,'rgba(34,211,238,0)');ctx.fillStyle=gg;ctx.fillRect(kx+0.5,judgeY+2,wkW-1,kbH-3)}
+
+        /* key border */
+        ctx.strokeStyle='rgba(0,0,0,.12)';ctx.lineWidth=0.5;ctx.strokeRect(kx+0.5,judgeY+2,wkW-1,kbH-3);
+
+        /* 한글 음이름 + 옥타브 */
+        var krName=NOTE_KR[m%12];
+        if(krName){
+            ctx.textAlign='center';
+            ctx.fillStyle=on?'rgba(34,211,238,.95)':'rgba(60,60,75,.55)';
+            ctx.font='700 11px "Plus Jakarta Sans",sans-serif';
+            ctx.fillText(krName,cx,judgeY+kbH-18);
+            if(m%12===0){var oct=Math.floor(m/12)-1;ctx.fillStyle=on?'rgba(34,211,238,.7)':'rgba(60,60,75,.3)';ctx.font='600 8px "Plus Jakarta Sans",sans-serif';ctx.fillText('C'+oct,cx,judgeY+kbH-7)}}
+        wIdx++}
+
+    /* Black keys — shorter, narrower, raised */
+    var bkH=kbH*0.58,bkW=wkW*0.55;
+    for(var m=bounds.left;m<=bounds.right;m++){
+        if(BLACK.indexOf(m%12)<0)continue;
+        var d=keyData[m];if(!d)continue;
+        var cx=d.r*W,bx=cx-bkW/2,on=activeNotes.has(m)||autoActiveNotes.has(m);
+
+        /* key body: dark with subtle gradient */
+        var bg=ctx.createLinearGradient(bx,judgeY+2,bx,judgeY+2+bkH);
+        if(on){bg.addColorStop(0,'rgba(34,211,238,.4)');bg.addColorStop(1,'#0a1520')}
+        else{bg.addColorStop(0,'#2a2a35');bg.addColorStop(0.8,'#18181f');bg.addColorStop(1,'#111118')}
+        ctx.fillStyle=bg;
+        ctx.beginPath();if(ctx.roundRect)ctx.roundRect(bx,judgeY+2,bkW,bkH,0,0,3,3);else ctx.rect(bx,judgeY+2,bkW,bkH);ctx.fill();
+
+        if(on){
+            ctx.fillStyle='#22d3ee';ctx.fillRect(bx,judgeY,bkW,visualMode===3?4:3);
+            var g2=ctx.createLinearGradient(cx,judgeY,cx,judgeY+bkH);g2.addColorStop(0,'rgba(34,211,238,.6)');g2.addColorStop(1,'rgba(34,211,238,0)');ctx.fillStyle=g2;ctx.fillRect(bx,judgeY+2,bkW,bkH)}
+
+        /* subtle edge highlight */
+        ctx.strokeStyle='rgba(255,255,255,.06)';ctx.lineWidth=0.5;ctx.beginPath();ctx.moveTo(bx,judgeY+2);ctx.lineTo(bx,judgeY+2+bkH);ctx.moveTo(bx+bkW,judgeY+2);ctx.lineTo(bx+bkW,judgeY+2+bkH);ctx.stroke();
+
+        /* 검은건반 한글 음이름 */
+        var bkName=NOTE_KR_B[m%12];
+        if(bkName&&bkW>14){ctx.textAlign='center';ctx.fillStyle=on?'rgba(34,211,238,.9)':'rgba(180,180,200,.35)';ctx.font='700 8px "Plus Jakarta Sans",sans-serif';ctx.fillText(bkName,cx,judgeY+bkH-5)}}
+
+    /* ── Canvas 상태바 (Android TV용, footer 대체) ── */
+    if(IS_TV){
+        var stTxt='MIDI: '+document.getElementById('fStatus').textContent+'   수신: '+midiMsgCount;
+        ctx.save();
+        ctx.fillStyle='rgba(0,0,0,0.55)';
+        ctx.fillRect(0,judgeY-22,W,22);
+        ctx.font='700 11px "Plus Jakarta Sans",sans-serif';
+        ctx.fillStyle='#64748b';
+        ctx.textAlign='left';
+        ctx.fillText(stTxt,12,judgeY-7);
+        ctx.fillStyle='#334155';
+        ctx.textAlign='right';
+        ctx.fillText('ENGINE v5.3',W-12,judgeY-7);
+        ctx.restore();
+    }
+
+    /* ── Countdown ── */
+    if(hasSong&&currentPos<0){var rem=Math.ceil(-currentPos/1000),prog=1-(-currentPos/LEAD_IN);
+        ctx.fillStyle='rgba(34,211,238,.12)';ctx.fillRect(0,4,W,3);ctx.fillStyle='#22d3ee';ctx.fillRect(0,4,W*prog,3);
+        var cy=judgeY*0.45;ctx.textAlign='center';
+        ctx.font='800 100px "Plus Jakarta Sans",sans-serif';ctx.fillStyle='rgba(34,211,238,.12)';ctx.fillText(rem,W/2,cy);
+        ctx.font='800 12px "Plus Jakarta Sans",sans-serif';ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillText('G E T   R E A D Y',W/2,cy+34);
+        var info=(playMode==='wait'?'WAIT':'PLAY')+'  ·  '+playbackRate.toFixed(1)+'x';
+        if(hasHands)info+='  ·  '+(handMode==='both'?'BOTH':handMode==='right'?'RIGHT':'LEFT');
+        ctx.font='700 10px "Plus Jakarta Sans",sans-serif';ctx.fillStyle='rgba(255,255,255,.15)';ctx.fillText(info,W/2,cy+54)}
+
+    requestAnimationFrame(draw)}
+
+requestAnimationFrame(draw);
+
+/* ══════════════════════════════════════
+   TV REMOTE D-PAD NAVIGATION
+   ══════════════════════════════════════
+   ← 사이드바 열기  → / Back 닫기
+   ↑↓ 곡 목록 이동  Enter 선택
+   Space/Enter 일시정지 (메인 화면)
+   ══════════════════════════════════════ */
+document.addEventListener('keydown',function(e){
+    var k=e.key;
+    /* ── Virtual Mouse Mode: D-pad = cursor, Enter = click, Back = exit ── */
+    if(mouseMode){
+        if(k==='ArrowLeft'){e.preventDefault();vcMove(-1,0,e.repeat)}
+        else if(k==='ArrowRight'){e.preventDefault();vcMove(1,0,e.repeat)}
+        else if(k==='ArrowUp'){e.preventDefault();vcMove(0,-1,e.repeat)}
+        else if(k==='ArrowDown'){e.preventDefault();vcMove(0,1,e.repeat)}
+        else if(k==='Enter'){e.preventDefault();vcClick()}
+        else if(k==='Escape'||k==='GoBack'){e.preventDefault();toggleMouseMode()}
+        return;
+    }
+    /* ── 결과 화면: ←→ 버튼 이동, Enter 선택, Back = 곡 목록 ── */
+    if(resultShown&&!sidebarOpen){
+        var rb=[document.getElementById('btnRetry'),document.getElementById('btnResList')];
+        var ri=rb.indexOf(document.activeElement);
+        if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();rb[ri===0?1:0].focus()}
+        else if(k==='Enter'||k===' '){e.preventDefault();(ri>=0?rb[ri]:rb[0]).click()}
+        else if(k==='Escape'||k==='GoBack'){e.preventDefault();resultToList()}
+        return;
+    }
+    /* ── 되감기 / 빨리감기 (5초) — 리모컨 미디어키 또는 , . ── */
+    if(!sidebarOpen&&hasSong){
+        if(k==='MediaRewind'||k===','||k==='<'){e.preventDefault();seekBy(-5000);return}
+        if(k==='MediaFastForward'||k==='.'||k==='>'){e.preventDefault();seekBy(5000);return}
+        if(k==='MediaPlayPause'){e.preventDefault();togglePause();return}
+    }
+    if(sidebarOpen){
+        var items=document.querySelectorAll('.sb-item');
+        if(!items.length)return;
+        var focused=document.querySelector('.sb-item:focus');
+        var idx=focused?Array.from(items).indexOf(focused):-1;
+
+        if(k==='ArrowDown'){e.preventDefault();var nx=idx<items.length-1?idx+1:0;items[nx].focus()}
+        else if(k==='ArrowUp'){e.preventDefault();var px=idx>0?idx-1:items.length-1;items[px].focus()}
+        else if(k==='Enter'){e.preventDefault();if(focused)focused.click()}
+        else if(k==='ArrowRight'||k==='Escape'||k==='GoBack'){e.preventDefault();toggleSidebar()}
+    }else{
+        if(k==='ArrowLeft'){e.preventDefault();toggleSidebar();
+            setTimeout(function(){var first=document.querySelector('.sb-item');if(first)first.focus()},350)}
+        else if(k==='Enter'||k===' '){e.preventDefault();togglePause()}
+        else if(k==='ArrowUp'){e.preventDefault();setSpeed(Math.min(200,parseInt(document.getElementById('spdSld').value)+10));document.getElementById('spdSld').value=playbackRate*100}
+        else if(k==='ArrowDown'){e.preventDefault();setSpeed(Math.max(25,parseInt(document.getElementById('spdSld').value)-10));document.getElementById('spdSld').value=playbackRate*100}
+    }
+});
+
+/* 곡이 로드되어 있고 아직 재생 전이면 사이드바 자동 열기 */
+if(typeof SONG_DATA!=='undefined'&&SONG_DATA.length>0&&!hasSong){
+    setTimeout(function(){toggleSidebar();
+        setTimeout(function(){var first=document.querySelector('.sb-item');if(first)first.focus()},350)},500)}
+
+/* Android TV 스틱: footer 숨기기 + 가상 마우스 활성화 (태블릿에서는 켜지 않음) */
+if(IS_TV){
+    document.querySelector('footer').style.display='none';
+    setTimeout(function(){toggleMouseMode()},800);
+}
+
+/* ══════════════════════════════════════
+   TABLET — 화면 건반 터치, 전체화면, 화면 꺼짐 방지
+   ══════════════════════════════════════ */
+var KB_H=130;
+/* 화면 좌표 → 건반 번호 (검은건반 먼저 검사) */
+function noteAtPoint(px,py){
+    var W=canvas.clientWidth,H=canvas.clientHeight,jy=H-KB_H;
+    if(py<jy||py>H)return -1;
+    var wkW=W/numWhiteKeys,bkW=wkW*0.55,bkH=KB_H*0.58;
+    if(py<=jy+2+bkH){
+        for(var m=bounds.left;m<=bounds.right;m++){var d=keyData[m];
+            if(!d||!d.black)continue;var cx=d.r*W;
+            if(px>=cx-bkW/2&&px<=cx+bkW/2)return m}}
+    var wi=Math.floor(px/wkW),c=0;
+    for(var m=bounds.left;m<=bounds.right;m++){if(keyData[m]&&!keyData[m].black){if(c===wi)return m;c++}}
+    return -1}
+
+var touchKeys={}; /* pointerId → note */
+function touchPress(id,note){
+    var prev=touchKeys[id];if(prev===note)return;
+    if(prev!==undefined){touchRelease(id)}
+    if(note<0)return;
+    touchKeys[id]=note;initAudio();soundNoteOn(note,90);keyDown(note)}
+function touchRelease(id){
+    var n=touchKeys[id];if(n===undefined)return;delete touchKeys[id];
+    /* 다른 손가락이 같은 건반을 누르고 있으면 유지 */
+    for(var k in touchKeys)if(touchKeys[k]===n)return;
+    soundNoteOff(n);keyUp(n)}
+canvas.addEventListener('pointerdown',function(e){
+    var p=canvasLocal(e),n=noteAtPoint(p.x,p.y);if(n<0)return;
+    e.preventDefault();try{canvas.setPointerCapture(e.pointerId)}catch(_){}
+    touchPress(e.pointerId,n)});
+canvas.addEventListener('pointermove',function(e){
+    if(touchKeys[e.pointerId]===undefined)return;
+    var p=canvasLocal(e);touchPress(e.pointerId,noteAtPoint(p.x,p.y))}); /* 글리산도 */
+['pointerup','pointercancel','lostpointercapture'].forEach(function(t){
+    canvas.addEventListener(t,function(e){touchRelease(e.pointerId)})});
+
+/* 전체화면 + 가로 고정 (첫 터치 때 — 브라우저는 사용자 동작이 있어야 허용) */
+var IS_STANDALONE=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;
+function enterImmersive(){
+    var de=document.documentElement;
+    var p=(!IS_STANDALONE&&!document.fullscreenElement&&de.requestFullscreen)?de.requestFullscreen({navigationUI:'hide'}):Promise.resolve();
+    p.catch(function(){}).then(function(){
+        if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(function(){})})}
+
+/* 화면 꺼짐 방지 (연습 중에 화면이 어두워지지 않게) */
+var wakeLock=null;
+function keepAwake(){
+    if(!('wakeLock' in navigator)||wakeLock||document.visibilityState!=='visible')return;
+    navigator.wakeLock.request('screen').then(function(l){wakeLock=l;l.addEventListener('release',function(){wakeLock=null})}).catch(function(){})}
+document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible')keepAwake();
+    else if(hasSong&&!isPaused)setPaused(true)}); /* 다른 앱으로 가면 일시정지 */
+
+/* MIDI 자동 연결 — 이미 허용했으면 바로, 아니면 첫 터치 때 */
+var midiAutoTried=false;
+function autoConnectMIDI(){if(midiAutoTried||midiAccess||!navigator.requestMIDIAccess)return;midiAutoTried=true;connectMIDI()}
+if(navigator.permissions&&navigator.requestMIDIAccess){
+    navigator.permissions.query({name:'midi'}).then(function(s){if(s.state==='granted')autoConnectMIDI()}).catch(function(){})}
+
+var firstGesture=true;
+document.addEventListener('pointerdown',function(){
+    initAudio();keepAwake();
+    if(firstGesture){firstGesture=false;autoConnectMIDI();if(IS_TABLET)enterImmersive()}},true);
+
+/* ══════════════════════════════════════
+   PWA — 홈 화면 설치 + 오프라인
+   ══════════════════════════════════════ */
+var installEvt=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();installEvt=e;document.getElementById('btnInstall').style.display=''});
+window.addEventListener('appinstalled',function(){installEvt=null;document.getElementById('btnInstall').style.display='none'});
+function installApp(){if(!installEvt)return;installEvt.prompt();installEvt.userChoice.finally(function(){installEvt=null;document.getElementById('btnInstall').style.display='none'})}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+    navigator.serviceWorker.register('sw.js').catch(function(){})}
+</script>
+</body>
+</html>
