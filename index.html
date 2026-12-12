@@ -122,6 +122,9 @@
         .sb-footer{padding:8px;border-top:1px solid rgba(255,255,255,.05);flex-shrink:0}
         .sb-add{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;border-radius:10px;border:1px dashed rgba(34,211,238,.35);color:#22d3ee;font-size:12px;font-weight:800;cursor:pointer;transition:background .15s}
         .sb-add:hover,.sb-add:focus{background:rgba(34,211,238,.08);outline:none}
+        .kb-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:#94a3b8}
+        .kb-row select{flex:1;max-width:150px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(34,211,238,.35);border-radius:8px;padding:6px 8px;font-family:inherit;font-size:12px;font-weight:700}
+        .touch .kb-row{font-size:14px}.touch .kb-row select{font-size:15px;padding:10px}
         .sb-row{display:flex;align-items:center;gap:2px}
         .sb-row .sb-item{flex:1;min-width:0;margin-bottom:0}
         .sb-row{margin-bottom:2px}
@@ -162,6 +165,12 @@
             <span class="sb-title">Song Library</span>
             <span id="songCount" style="font-size:10px;font-weight:700;color:#22d3ee;opacity:.6"></span>
         </div>
+        <div class="kb-row"><span>내 건반</span>
+            <select id="kbSel" onchange="setKbSize(this.value)" title="집에 있는 건반 수에 맞춰 화면 건반을 맞춤">
+                <option value="25">25건반</option><option value="37">37건반</option><option value="49">49건반</option>
+                <option value="61">61건반</option><option value="76">76건반</option><option value="88">88건반</option>
+                <option value="custom" disabled>직접 맞춤</option>
+            </select></div>
         <label class="sb-add" tabindex="0">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             곡 추가 (.mid)
@@ -274,7 +283,7 @@
         <span>SOUND: <span id="fSound">-</span></span>
         <span>수신: <span id="fMidiCount" style="color:#22d3ee">0</span></span>
     </div>
-    <div class="ft-right"><span>ENGINE v5.6</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
+    <div class="ft-right"><span>ENGINE v5.7</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
 </footer>
 
 <script>
@@ -340,6 +349,30 @@ function rebuildKeys(){
         keyData[m]={r:cx,w:bkR,black:true};
     }
 }
+/* 표준 건반 규격 (MIDI 음 번호, 옥타브 이동 버튼을 안 눌렀을 때 기준)
+   25: C3~C5 · 37: C3~C6 · 49: C2~C6 · 61: C2~C7 · 76: E1~G7 · 88: A0~C8 */
+var KB_SIZES={25:[48,72],37:[48,84],49:[36,84],61:[36,96],76:[28,103],88:[21,108]};
+var kbSize=localStorage.getItem('ah-kbsize')||'61';
+(function(){if(kbSize==='custom'){try{var c=JSON.parse(localStorage.getItem('ah-kbcustom'));if(c&&c[1]>c[0]){bounds.left=c[0];bounds.right=c[1];return}}catch(e){}kbSize='61'}
+    if(!KB_SIZES[kbSize])kbSize='61';bounds.left=KB_SIZES[kbSize][0];bounds.right=KB_SIZES[kbSize][1]})();
+function applyBounds(L,R){bounds.left=L;bounds.right=R;rebuildKeys();
+    var fr=document.getElementById('fRange');if(fr)fr.textContent=L+' ~ '+R;
+    var sel=document.getElementById('kbSel');if(sel)sel.value=kbSize;
+    if(midiStatus==='Connected')document.getElementById('hStatus').textContent='System Ready: '+L+'-'+R;
+    if(midiNotes.length){foldNotesIntoRange();buildBgView()}}
+function setKbSize(v){kbSize=v;localStorage.setItem('ah-kbsize',v);
+    if(KB_SIZES[v])applyBounds(KB_SIZES[v][0],KB_SIZES[v][1])}
+function saveCustomBounds(){
+    /* 양 끝 건반이 표준 규격과 같으면 그 규격으로 표시 */
+    var hit=null;Object.keys(KB_SIZES).forEach(function(k){if(KB_SIZES[k][0]===bounds.left&&KB_SIZES[k][1]===bounds.right)hit=k});
+    kbSize=hit||'custom';localStorage.setItem('ah-kbsize',kbSize);
+    localStorage.setItem('ah-kbcustom',JSON.stringify([bounds.left,bounds.right]))}
+/* 화면 건반 밖의 음은 옥타브를 옮겨 건반 안으로 (아이가 실제로 칠 수 있게) */
+function foldNote(m){var L=bounds.left,R=bounds.right;if(R-L<11)return Math.max(L,Math.min(R,m));
+    while(m<L)m+=12;while(m>R)m-=12;return m}
+function foldNotesIntoRange(){midiNotes.forEach(function(n){
+    if(n.src===undefined)n.src=n.note;
+    var t=foldNote(n.src);if(t!==n.note){if(n.sounded&&!n.soundOff){soundNoteOff(n.note);n.soundOff=true}n.note=t}})}
 rebuildKeys();
 
 function getK(note,W){
@@ -545,7 +578,11 @@ function onMIDI(msg){
     }else if(noteOff)keyUp(note)}
 
 /* 실제 건반·화면 터치 건반 공통 */
-function keyDown(note){activeNotes.add(note);if(!hasSong)spawnParticles(note,'#22d3ee');else judgePress(note);refreshSignal()}
+var outWarnT=0;
+function keyDown(note){
+    if((note<bounds.left||note>bounds.right)&&Date.now()-outWarnT>6000){outWarnT=Date.now();
+        showErr('누른 건반('+note+')이 화면 건반('+bounds.left+'~'+bounds.right+') 밖이에요. ☰ 메뉴에서 「내 건반」 수를 맞추거나, 건반의 옥타브 이동 버튼을 원래대로 해주세요.')}
+    activeNotes.add(note);if(!hasSong)spawnParticles(note,'#22d3ee');else judgePress(note);refreshSignal()}
 function keyUp(note){activeNotes.delete(note);refreshSignal()}
 
 /* ══════════════════════════════════════
@@ -584,7 +621,9 @@ function showErr(t,ok){var bar=document.getElementById('errBar');document.getEle
     clearTimeout(msgT);msgT=setTimeout(function(){bar.classList.add('hidden')},ok?2500:8000)}
 function showMsg(t){showErr(t,true)}
 function openCalib(){isCalibrating=true;calibStep=0;refreshCalibUI();document.getElementById('calibOverlay').classList.remove('hidden')}
-function closeCalib(){isCalibrating=false;calibStep=0;document.getElementById('calibOverlay').classList.add('hidden');rebuildKeys();
+function closeCalib(){isCalibrating=false;calibStep=0;document.getElementById('calibOverlay').classList.add('hidden');
+    if(bounds.right<bounds.left){var t=bounds.left;bounds.left=bounds.right;bounds.right=t}
+    saveCustomBounds();applyBounds(bounds.left,bounds.right);
     document.getElementById('fRange').textContent=bounds.left+' ~ '+bounds.right;
     if(midiStatus==='Connected')document.getElementById('hStatus').textContent='System Ready: '+bounds.left+'-'+bounds.right}
 function refreshCalibUI(){document.getElementById('calibTarget').textContent=calibStep===0?'왼쪽 끝':'오른쪽 끝';document.getElementById('cd0').className='cdot'+(calibStep===0?' active':'');document.getElementById('cd1').className='cdot'+(calibStep===1?' active':'')}
@@ -757,6 +796,7 @@ if(typeof SONG_DATA!=='undefined'&&SONG_DATA.length>0){
 else autoScanFolder();
 rebuildLibrary();
 loadUserSongs();
+document.getElementById('kbSel').value=kbSize;document.getElementById('fRange').textContent=bounds.left+' ~ '+bounds.right;
 
 /* 「곡 추가」 — 태블릿 파일에서 골라 저장 */
 document.getElementById('folderInput').addEventListener('change',function(e){
@@ -826,17 +866,8 @@ function describePlan(plan){
     if(bg)s.push('반주 '+bg+'트랙');
     return s.join('  ·  ')}
 
-/* 곡의 음이 화면 건반 범위를 벗어나면 범위를 넓힘 (예전엔 범위 밖 음이 화면 맨 왼쪽에 그려졌음) */
-function fitKeyboardToSong(){
-    var lo=128,hi=-1;
-    /* 반주 음도 포함 — 소리 나는 모든 음이 제자리에 막대로 보이도록 */
-    midiNotes.forEach(function(n){if(n.note<lo)lo=n.note;if(n.note>hi)hi=n.note});
-    if(hi<0)return;
-    var L=bounds.left,R=bounds.right;
-    if(lo<L)L=Math.max(21,lo-lo%12);
-    if(hi>R)R=Math.min(108,hi+(12-hi%12)%12);
-    if(L!==bounds.left||R!==bounds.right){bounds.left=L;bounds.right=R;rebuildKeys();
-        document.getElementById('fRange').textContent=L+' ~ '+R}}
+/* 곡의 음이 내 건반 범위를 벗어나면 옥타브를 옮겨 범위 안으로 (예전엔 화면 건반을 넓혀서 실제 건반보다 많아졌음) */
+function fitKeyboardToSong(){foldNotesIntoRange()}
 
 /* 반주 표시용 막대: 마림바 트레몰로처럼 같은 음이 잘게 반복되면 한 줄로 합쳐서 그림 */
 var bgView=[],accompOn=localStorage.getItem('ah-accomp')!=='0';
@@ -1223,7 +1254,7 @@ function draw(){
         ctx.fillText(stTxt,12,judgeY-7);
         ctx.fillStyle='#334155';
         ctx.textAlign='right';
-        ctx.fillText('ENGINE v5.6',W-12,judgeY-7);
+        ctx.fillText('ENGINE v5.7',W-12,judgeY-7);
         ctx.restore();
     }
 
