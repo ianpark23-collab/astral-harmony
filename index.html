@@ -217,6 +217,7 @@
     <div class="ctrl-group"><span class="ctrl-label">Visual</span><div class="ctrl-btns"><button id="v1" class="cbtn on" onclick="setVisual(1)">Classic</button><button id="v2" class="cbtn" onclick="setVisual(2)">Firefly</button><button id="v3" class="cbtn" onclick="setVisual(3)">Neon</button></div></div>
     <div class="ctrl-sep"></div>
     <button id="btnAuto" class="cbtn" onclick="toggleAuto()">Auto</button>
+    <button id="btnAcc" class="cbtn on" onclick="toggleAccomp()" title="다른 악기 반주 소리·회색 막대 켜기/끄기">반주</button>
     <div class="ctrl-sep"></div>
     <div class="ctrl-group"><span class="ctrl-label">Loop</span><div class="ctrl-btns"><button id="btnLA" class="cbtn" onclick="setLoopPt('a')">A</button><button id="btnLB" class="cbtn" onclick="setLoopPt('b')">B</button><button id="btnLT" class="cbtn" onclick="toggleLoop()">&#x21bb;</button></div></div>
 </div>
@@ -270,7 +271,7 @@
         <span>SOUND: <span id="fSound">-</span></span>
         <span>수신: <span id="fMidiCount" style="color:#22d3ee">0</span></span>
     </div>
-    <div class="ft-right"><span>ENGINE v5.4</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
+    <div class="ft-right"><span>ENGINE v5.5</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
 </footer>
 
 <script>
@@ -789,7 +790,7 @@ function describePlan(plan){
     var tn=function(p){return(p.track.name||'').trim()||(p.track.instrument&&p.track.instrument.name)||'트랙'};
     var s=[],bg=0;
     plan.forEach(function(p){
-        if(p.hand==='split')s.push('1트랙 → 가운데 도 기준 양손 분리');
+        if(p.hand==='split')s.push(hasHands?'피아노 1트랙 → 가운데 도 기준 양손 분리':'피아노 1트랙 (한 손)');
         else if(p.hand==='right')s.push('R: '+tn(p));
         else if(p.hand==='left')s.push('L: '+tn(p));
         else bg++});
@@ -807,6 +808,21 @@ function fitKeyboardToSong(){
     if(L!==bounds.left||R!==bounds.right){bounds.left=L;bounds.right=R;rebuildKeys();
         document.getElementById('fRange').textContent=L+' ~ '+R}}
 
+/* 반주 표시용 막대: 마림바 트레몰로처럼 같은 음이 잘게 반복되면 한 줄로 합쳐서 그림 */
+var bgView=[],accompOn=localStorage.getItem('ah-accomp')!=='0';
+function buildBgView(){
+    bgView=[];var open={};
+    midiNotes.forEach(function(n){
+        if(n.hand!=='bg')return;
+        var s=open[n.note];
+        if(s&&n.time-(s.time+s.duration)<60){s.duration=Math.max(s.duration,n.time+n.duration-s.time);return}
+        s={note:n.note,time:n.time,duration:n.duration};open[n.note]=s;bgView.push(s)})}
+function toggleAccomp(){
+    accompOn=!accompOn;localStorage.setItem('ah-accomp',accompOn?'1':'0');refreshAccompUI();
+    if(!accompOn)midiNotes.forEach(function(n){if(n.hand==='bg'&&n.sounded&&!n.soundOff){n.soundOff=true;soundNoteOff(n.note)}})}
+function refreshAccompUI(){var b=document.getElementById('btnAcc');if(b)b.className='cbtn'+(accompOn?' on':'')}
+refreshAccompUI();
+
 function parseMidiData(buf){
     var midi=new Midi(buf);
     var plan=planTracks(midi);
@@ -823,6 +839,15 @@ function parseMidiData(buf){
     midiNotes=midiNotes.filter(function(n){
         var key=(n.hand==='bg'?'b':'p')+n.note,t=lastAt[key];
         if(t!==undefined&&n.time-t<30)return false;lastAt[key]=n.time;return true});
+    /* 반주가 아이 파트와 같은 음(옥타브 포함)을 같은 순간에 내면 제거
+       — 예: 작은 동물원의 플루트가 멜로디를 그대로 따라 불러서, 아이가 안 쳐도 멜로디가 들리던 문제 */
+    var playAt={};
+    midiNotes.forEach(function(n){if(n.hand==='bg')return;var k=n.note%12;(playAt[k]=playAt[k]||[]).push(n.time)});
+    midiNotes=midiNotes.filter(function(n){
+        if(n.hand!=='bg')return true;var ts=playAt[n.note%12];if(!ts)return true;
+        for(var i=0;i<ts.length;i++)if(Math.abs(ts[i]-n.time)<50)return false;
+        return true});
+    buildBgView();
     var hands={};midiNotes.forEach(function(n){hands[n.hand]=1});
     hasHands=!!(hands.right&&hands.left);
     if(!hasHands)midiNotes.forEach(function(n){if(n.hand!=='bg')n.hand='both'});
@@ -947,6 +972,15 @@ function draw(){
             if(n.time>=missLine)break;
             if(!n.hit&&!n.missed&&!n.skipped&&isNoteActive(n))registerMiss(n)}}
 
+    /* 반주 막대 — 회색·반투명·가는 막대 (판정 없음). 소리 나는 음은 모두 화면에 보이도록 */
+    if(accompOn&&bgView.length){
+        ctx.fillStyle='rgba(148,163,184,.34)';
+        for(var i=0;i<bgView.length;i++){var g=bgView[i];
+            var gh=Math.max(g.duration*speed,6),gyB=judgeY-(g.time-currentPos)*speed,gy=gyB-gh;
+            if(gyB<-10)break;if(gy>judgeY)continue;
+            var gk=getK(g.note,W),gw=Math.max(4,gk.w*0.45);
+            ctx.beginPath();if(ctx.roundRect)ctx.roundRect(gk.x-gw/2,gy,gw,gh,gw/2);else ctx.rect(gk.x-gw/2,gy,gw,gh);ctx.fill()}}
+
     for(var i=0;i<midiNotes.length;i++){var n=midiNotes[i];
         var ki=getK(n.note,W),x=ki.x,noteW=ki.w*0.72;
         if(n.hand==='bg')continue; /* 반주 트랙: 소리만, 막대는 안 그림 */
@@ -1059,6 +1093,7 @@ function draw(){
             if(sn.time>currentPos)break;
             var mine=isNoteActive(sn);
             if(mine&&!autoPlay)continue;
+            if(sn.hand==='bg'&&!accompOn)continue; /* 반주 끔 */
             if(!sn.sounded&&(strict?currentPos>sn.time:currentPos>=sn.time)&&currentPos<sn.time+sn.duration){
                 sn.sounded=true;soundNoteOn(sn.note,sn.vel||80);if(autoPlay&&sn.hand!=='bg')autoActiveNotes.add(sn.note)}
             if(sn.sounded&&!sn.soundOff&&currentPos>=sn.time+sn.duration){
@@ -1158,7 +1193,7 @@ function draw(){
         ctx.fillText(stTxt,12,judgeY-7);
         ctx.fillStyle='#334155';
         ctx.textAlign='right';
-        ctx.fillText('ENGINE v5.4',W-12,judgeY-7);
+        ctx.fillText('ENGINE v5.5',W-12,judgeY-7);
         ctx.restore();
     }
 
