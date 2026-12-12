@@ -94,6 +94,8 @@
         @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
         .signal-text{font-size:11px;font-weight:800;color:#22d3ee;text-transform:uppercase;letter-spacing:.15em}
         .err{position:absolute;top:40px;left:50%;transform:translateX(-50%);padding:14px 18px;border-radius:14px;display:flex;align-items:center;gap:10px;z-index:20;box-shadow:0 10px 40px rgba(0,0,0,.5);background:rgba(15,23,42,.8);backdrop-filter:blur(12px);border:1px solid rgba(239,68,68,.5)}.err.hidden{display:none}.err p{font-size:11px;font-weight:700;color:#fca5a5}
+        .err.ok{border-color:rgba(16,185,129,.6)}.err.ok p{color:#6ee7b7}.err.ok svg{display:none}
+        .err{max-width:90%}.err p{line-height:1.5;word-break:break-all}
         .hud{position:absolute;top:28px;left:36px;pointer-events:none}.hud.hidden{display:none}
         .hud-label{font-size:8px;font-weight:800;color:rgba(34,211,238,.5);letter-spacing:.2em;text-transform:uppercase;margin-bottom:2px}
         .hud-score{font-size:48px;font-weight:900;font-style:italic;letter-spacing:-.05em;line-height:1}
@@ -163,7 +165,8 @@
         <label class="sb-add" tabindex="0">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             곡 추가 (.mid)
-            <input type="file" multiple accept=".mid,.midi,audio/midi,audio/x-midi,audio/mid" class="upload-input" id="folderInput">
+            <!-- accept 필터 없음: 안드로이드가 형식을 다르게 인식한 MIDI 파일도 회색으로 막히지 않게. 내용으로 검사함 -->
+            <input type="file" multiple class="upload-input" id="folderInput">
         </label>
     </div>
     <div id="songList" class="sb-list"></div>
@@ -271,7 +274,7 @@
         <span>SOUND: <span id="fSound">-</span></span>
         <span>수신: <span id="fMidiCount" style="color:#22d3ee">0</span></span>
     </div>
-    <div class="ft-right"><span>ENGINE v5.5</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
+    <div class="ft-right"><span>ENGINE v5.6</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
 </footer>
 
 <script>
@@ -575,7 +578,11 @@ function setStatus(s){midiStatus=s;var on=s==='Connected';
     document.getElementById('hStatus').textContent=on?'System Ready: '+bounds.left+'-'+bounds.right:'Hardware Disconnected';
     document.getElementById('fStatus').textContent=s;document.getElementById('fRange').textContent=bounds.left+' ~ '+bounds.right;
     document.getElementById('btnConn').lastChild.textContent=on?'Reconnect':'Connect'}
-function showErr(t){document.getElementById('errMsg').textContent=t;document.getElementById('errBar').classList.remove('hidden');setTimeout(function(){document.getElementById('errBar').classList.add('hidden')},5000)}
+var msgT=null;
+function showErr(t,ok){var bar=document.getElementById('errBar');document.getElementById('errMsg').textContent=t;
+    bar.classList.toggle('ok',!!ok);bar.classList.remove('hidden');
+    clearTimeout(msgT);msgT=setTimeout(function(){bar.classList.add('hidden')},ok?2500:8000)}
+function showMsg(t){showErr(t,true)}
 function openCalib(){isCalibrating=true;calibStep=0;refreshCalibUI();document.getElementById('calibOverlay').classList.remove('hidden')}
 function closeCalib(){isCalibrating=false;calibStep=0;document.getElementById('calibOverlay').classList.add('hidden');rebuildKeys();
     document.getElementById('fRange').textContent=bounds.left+' ~ '+bounds.right;
@@ -690,15 +697,37 @@ function loadUserSongs(){
         userSongs=(rows||[]).map(function(r){return{name:r.name,buf:r.data,id:r.id,user:true}})
             .sort(function(a,b){return a.name.localeCompare(b.name,'ko')});
         rebuildLibrary()}).catch(function(){})}
+/* 파일 이름·형식(MIME)이 아니라 "내용"으로 MIDI인지 판단
+   — 안드로이드에서 카톡·USB로 옮긴 파일은 확장자가 빠지거나 형식이 application/octet-stream으로
+     오는 경우가 있어서, 예전엔 정상 MIDI인데도 거부됐음.
+   — .rmi(RIFF로 감싼 MIDI)도 안쪽 MThd부터 잘라서 받음 */
+function extractMidi(buf){
+    var b=new Uint8Array(buf),lim=Math.min(b.length-4,256);
+    for(var i=0;i<=lim;i++)if(b[i]===0x4D&&b[i+1]===0x54&&b[i+2]===0x68&&b[i+3]===0x64)return i===0?buf:buf.slice(i);
+    return null}
+function readFileBuf(f){
+    if(f.arrayBuffer)return f.arrayBuffer();
+    return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=function(){rej(r.error)};r.readAsArrayBuffer(f)})}
 function addUserSongs(files){
-    var jobs=[];
-    for(var i=0;i<files.length;i++)(function(f){
-        if(!/\.midi?$/i.test(f.name)&&!/midi/i.test(f.type))return;
-        jobs.push(f.arrayBuffer().then(function(buf){
-            try{new Midi(buf)}catch(e){showErr('MIDI 파일이 아니에요: '+f.name);return}
-            return dbTx('readwrite',function(st){return st.add({name:f.name,data:buf,added:Date.now()})})}))})(files[i]);
-    if(!jobs.length){showErr('.mid 파일을 선택해주세요');return}
-    Promise.all(jobs).then(loadUserSongs).catch(function(e){showErr('저장 실패: '+(e&&e.message||e))})}
+    if(!files||!files.length)return;
+    if(typeof Midi==='undefined'){showErr('MIDI 해석 모듈을 못 불러왔어요. 인터넷 연결 후 앱을 다시 열어주세요');return}
+    var ok=[],bad=[];
+    var jobs=Array.prototype.map.call(files,function(f){
+        return readFileBuf(f).then(function(buf){
+            var mid=extractMidi(buf);
+            if(!mid){var h=Array.from(new Uint8Array(buf.slice(0,4))).map(function(x){return('0'+x.toString(16)).slice(-2)}).join(' ');
+                bad.push(f.name+' (MIDI 아님 · 시작 '+(h||'빈 파일')+')');return}
+            var notes=0;
+            try{new Midi(mid).tracks.forEach(function(t){notes+=t.notes.length})}
+            catch(e){bad.push(f.name+' (해석 오류: '+(e&&e.message||e)+')');return}
+            if(!notes){bad.push(f.name+' (음표가 없어요)');return}
+            var name=/\.(midi?|rmi|kar)$/i.test(f.name)?f.name.replace(/\.(rmi|kar)$/i,'.mid'):f.name+'.mid';
+            return dbTx('readwrite',function(st){return st.add({name:name,data:mid,added:Date.now()})}).then(function(){ok.push(name)})
+        }).catch(function(e){bad.push(f.name+' ('+((e&&e.name)==='QuotaExceededError'?'저장 공간 부족':'읽기/저장 실패: '+(e&&e.message||e))+')')})});
+    Promise.all(jobs).then(function(){
+        loadUserSongs();
+        if(bad.length)showErr('추가 못 한 파일: '+bad.join(' / '));
+        else if(ok.length)showMsg('곡 '+ok.length+'개 추가됨')})}
 function deleteUserSong(id){
     if(currentSongIdx>=0&&midiFiles[currentSongIdx]&&midiFiles[currentSongIdx].id===id)currentSongIdx=-1;
     dbTx('readwrite',function(st){return st.delete(id)}).then(loadUserSongs)}
@@ -1194,7 +1223,7 @@ function draw(){
         ctx.fillText(stTxt,12,judgeY-7);
         ctx.fillStyle='#334155';
         ctx.textAlign='right';
-        ctx.fillText('ENGINE v5.5',W-12,judgeY-7);
+        ctx.fillText('ENGINE v5.6',W-12,judgeY-7);
         ctx.restore();
     }
 
