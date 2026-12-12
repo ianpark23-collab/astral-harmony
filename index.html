@@ -270,7 +270,7 @@
         <span>SOUND: <span id="fSound">-</span></span>
         <span>수신: <span id="fMidiCount" style="color:#22d3ee">0</span></span>
     </div>
-    <div class="ft-right"><span>ENGINE v5.3</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
+    <div class="ft-right"><span>ENGINE v5.4</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
 </footer>
 
 <script>
@@ -371,7 +371,7 @@ function noteBaseCol(n){
     return bk?COL.rightDark:COL.right}
 function noteHitCol(n){return n.hand==='left'?COL.leftHit:COL.rightHit}
 function noteGlowCol(n){return n.hand==='left'?COL.leftGlow:COL.rightGlow}
-function isNoteActive(n){if(handMode==='both')return true;if(n.hand==='both')return true;return n.hand===handMode}
+function isNoteActive(n){if(n.hand==='bg')return false;if(handMode==='both')return true;if(n.hand==='both')return true;return n.hand===handMode}
 
 /* 한글 음이름 */
 var NOTE_KR=['도','','레','','미','파','','솔','','라','','시'];
@@ -756,16 +756,79 @@ function loadSong(idx){
    FILE UPLOAD + MIDI PARSER
    ══════════════════════════════════════ */
 
+/* ══════════════════════════════════════
+   TRACK PLAN — 어떤 트랙을 막대(연주)로, 어떤 트랙을 반주(소리만)로 쓸지
+   예전: "음표가 있는 첫 두 트랙"을 무조건 오른손/왼손으로 쓰고 나머지는 버림
+        → 드럼·베이스가 앞에 있는 곡이면 엉뚱한 음이 내려오고 멜로디가 사라짐
+   ══════════════════════════════════════ */
+var SPLIT_NOTE=60,songInfo='';
+var RE_RIGHT=/right|\brh\b|r\.h|treble|오른/i,RE_LEFT=/left|\blh\b|l\.h|왼/i;
+function avgPitch(tr){var s=0;tr.notes.forEach(function(n){s+=n.midi});return s/tr.notes.length}
+function planTracks(midi){
+    var cands=midi.tracks.filter(function(tr){
+        if(!tr.notes.length)return false;
+        var drum=tr.channel===9||(tr.instrument&&tr.instrument.percussion);
+        return !drum});                                   /* 드럼은 음높이가 아니므로 제외 */
+    if(!cands.length)return [];
+    var piano=cands.filter(function(tr){return tr.instrument&&tr.instrument.family==='piano'});
+    var playable=(piano.length&&piano.length<cands.length)?piano:cands; /* 여러 악기 곡이면 피아노 트랙만 연주 */
+    var plan=[],used=[];
+    function add(tr,hand){plan.push({track:tr,hand:hand});used.push(tr)}
+    if(playable.length===1)add(playable[0],'split');
+    else{
+        var r=playable.filter(function(t){return RE_RIGHT.test(t.name||'')})[0],
+            l=playable.filter(function(t){return RE_LEFT.test(t.name||'')})[0];
+        if(!(r&&l&&r!==l)){
+            var top=playable.slice().sort(function(a,b){return b.notes.length-a.notes.length}).slice(0,2);
+            if(avgPitch(top[0])>=avgPitch(top[1])){r=top[0];l=top[1]}else{r=top[1];l=top[0]} /* 높은 쪽 = 오른손 */
+        }
+        add(r,'right');add(l,'left')}
+    cands.forEach(function(tr){if(used.indexOf(tr)<0)plan.push({track:tr,hand:'bg'})}); /* 나머지는 반주 */
+    return plan}
+function describePlan(plan){
+    var tn=function(p){return(p.track.name||'').trim()||(p.track.instrument&&p.track.instrument.name)||'트랙'};
+    var s=[],bg=0;
+    plan.forEach(function(p){
+        if(p.hand==='split')s.push('1트랙 → 가운데 도 기준 양손 분리');
+        else if(p.hand==='right')s.push('R: '+tn(p));
+        else if(p.hand==='left')s.push('L: '+tn(p));
+        else bg++});
+    if(bg)s.push('반주 '+bg+'트랙');
+    return s.join('  ·  ')}
+
+/* 곡의 음이 화면 건반 범위를 벗어나면 범위를 넓힘 (예전엔 범위 밖 음이 화면 맨 왼쪽에 그려졌음) */
+function fitKeyboardToSong(){
+    var lo=128,hi=-1;
+    midiNotes.forEach(function(n){if(n.hand==='bg')return;if(n.note<lo)lo=n.note;if(n.note>hi)hi=n.note});
+    if(hi<0)return;
+    var L=bounds.left,R=bounds.right;
+    if(lo<L)L=Math.max(21,lo-lo%12);
+    if(hi>R)R=Math.min(108,hi+(12-hi%12)%12);
+    if(L!==bounds.left||R!==bounds.right){bounds.left=L;bounds.right=R;rebuildKeys();
+        document.getElementById('fRange').textContent=L+' ~ '+R}}
+
 function parseMidiData(buf){
     var midi=new Midi(buf);
-    var trackMap=[];midi.tracks.forEach(function(tr,i){if(tr.notes.length>0)trackMap.push(i)});
-    hasHands=trackMap.length>=2;var rIdx=trackMap[0],lIdx=trackMap.length>1?trackMap[1]:-1;
+    var plan=planTracks(midi);
     midiNotes=[];
-    midi.tracks.forEach(function(tr,i){
-        var hand='both';if(hasHands){if(i===rIdx)hand='right';else if(i===lIdx)hand='left';else return}
-        tr.notes.forEach(function(n){midiNotes.push({note:n.midi,time:n.time*1000,duration:n.duration*1000,hit:false,missed:false,skipped:false,hand:hand,sounded:false,soundOff:false})})});
-    midiNotes.sort(function(a,b){return a.time-b.time});
+    plan.forEach(function(p){
+        p.track.notes.forEach(function(n){
+            var hand=p.hand;
+            if(hand==='split')hand=n.midi>=SPLIT_NOTE?'right':'left'; /* 한 트랙에 양손 → 가운데 도 기준으로 나눔 */
+            midiNotes.push({note:n.midi,time:n.time*1000,duration:n.duration*1000,vel:Math.round((n.velocity||0.63)*127),
+                hit:false,missed:false,skipped:false,hand:hand,sounded:false,soundOff:false})})});
+    midiNotes.sort(function(a,b){return a.time-b.time||a.note-b.note});
+    /* 같은 음이 같은 순간에 겹쳐 있으면 하나만 (Wait 모드에서 같은 건반을 두 번 눌러야 하던 문제 방지) */
+    var lastAt={};
+    midiNotes=midiNotes.filter(function(n){
+        var key=(n.hand==='bg'?'b':'p')+n.note,t=lastAt[key];
+        if(t!==undefined&&n.time-t<30)return false;lastAt[key]=n.time;return true});
+    var hands={};midiNotes.forEach(function(n){hands[n.hand]=1});
+    hasHands=!!(hands.right&&hands.left);
+    if(!hasHands)midiNotes.forEach(function(n){if(n.hand!=='bg')n.hand='both'});
+    fitKeyboardToSong();
     songEnd=0;midiNotes.forEach(function(n){if(n.time+n.duration>songEnd)songEnd=n.time+n.duration});
+    songInfo=describePlan(plan);
     loopA=-1;loopB=-1;loopEnabled=false;refreshLoopUI();
     restartSong()}
 
@@ -886,13 +949,16 @@ function draw(){
 
     for(var i=0;i<midiNotes.length;i++){var n=midiNotes[i];
         var ki=getK(n.note,W),x=ki.x,noteW=ki.w*0.72;
-        var y=judgeY-(n.time-currentPos)*speed,h=Math.max(n.duration*speed,8);
+        if(n.hand==='bg')continue; /* 반주 트랙: 소리만, 막대는 안 그림 */
+        /* 막대의 "아래쪽 끝"이 정확히 음 시작 시각에 판정선에 닿도록.
+           (예전엔 위쪽 끝 기준이라 긴 음일수록 길이만큼 일찍 도착 → 리듬이 곡과 달라 보였음) */
+        var h=Math.max(n.duration*speed,8),y=judgeY-(n.time-currentPos)*speed-h;
         if(y+h<-100||y>H)continue;
         var active=isNoteActive(n),ghost=!active;
         var nCol=noteBaseCol(n),hCol=noteHitCol(n),gCol=noteGlowCol(n);
 
         /* Firefly: sustained sparkle on held notes (불꽃 잔불) */
-        if(visualMode===2&&n.hit&&!n.missed&&activeNotes.has(n.note)&&y>=judgeY-60&&y<=judgeY+30&&Math.random()<0.25){
+        if(visualMode===2&&n.hit&&!n.missed&&activeNotes.has(n.note)&&y+h>=judgeY-10&&y<=judgeY+10&&Math.random()<0.25){
             particles.push({x:x+(Math.random()-0.5)*noteW,y:judgeY,vx:(Math.random()-0.5)*3,vy:-(Math.random()*6+2),life:1,decay:Math.random()*0.012+0.005,color:gCol,r:Math.random()*2.5+1,ff:true,friction:0.97})}
 
         /* ════ Cinematic Light Trail Renderer ════ */
@@ -981,10 +1047,22 @@ function draw(){
     if(hasSong&&!resultShown&&!isPaused&&!loopEnabled&&midiNotes.length&&currentPos>songEnd+1500)showResult();
 
     /* Auto-play sound + 건반 활성화 */
-    if((playMode==='play'||autoPlay)&&currentPos>=0&&!isPaused){
-        for(var i=0;i<midiNotes.length;i++){var sn=midiNotes[i];if(!isNoteActive(sn))continue;if(sn.sounded&&sn.soundOff)continue;
-            if(!sn.sounded&&currentPos>=sn.time&&currentPos<sn.time+sn.duration){sn.sounded=true;soundNoteOn(sn.note,80);autoActiveNotes.add(sn.note)}
-            if(sn.sounded&&!sn.soundOff&&currentPos>=sn.time+sn.duration){sn.soundOff=true;soundNoteOff(sn.note);autoActiveNotes.delete(sn.note)}}}
+    /* 자동 소리:
+       - Auto 켜짐: 곡 전체(연주 파트 + 반주)를 들려줌
+       - 그 외(Wait/Play): 아이가 칠 파트는 소리 안 냄(아이 건반 소리로 완성),
+         다른 손·반주 트랙만 자동으로 → "내가 치면 음악이 완성"
+         Wait 모드에선 아이가 칠 때까지 반주도 같이 기다림 */
+    if(hasSong&&currentPos>=0&&!isPaused){
+        var strict=playMode==='wait'&&!autoPlay;
+        for(var i=0;i<midiNotes.length;i++){var sn=midiNotes[i];
+            if(sn.sounded&&sn.soundOff)continue;
+            if(sn.time>currentPos)break;
+            var mine=isNoteActive(sn);
+            if(mine&&!autoPlay)continue;
+            if(!sn.sounded&&(strict?currentPos>sn.time:currentPos>=sn.time)&&currentPos<sn.time+sn.duration){
+                sn.sounded=true;soundNoteOn(sn.note,sn.vel||80);if(autoPlay&&sn.hand!=='bg')autoActiveNotes.add(sn.note)}
+            if(sn.sounded&&!sn.soundOff&&currentPos>=sn.time+sn.duration){
+                sn.soundOff=true;soundNoteOff(sn.note);autoActiveNotes.delete(sn.note)}}}
 
     /* ── Judgments ── */
     for(var j=judgments.length-1;j>=0;j--){var jd=judgments[j];jd.offset+=1.2;jd.life-=0.018;if(jd.life<=0){judgments.splice(j,1);continue}
@@ -1080,7 +1158,7 @@ function draw(){
         ctx.fillText(stTxt,12,judgeY-7);
         ctx.fillStyle='#334155';
         ctx.textAlign='right';
-        ctx.fillText('ENGINE v5.3',W-12,judgeY-7);
+        ctx.fillText('ENGINE v5.4',W-12,judgeY-7);
         ctx.restore();
     }
 
@@ -1092,7 +1170,8 @@ function draw(){
         ctx.font='800 12px "Plus Jakarta Sans",sans-serif';ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillText('G E T   R E A D Y',W/2,cy+34);
         var info=(playMode==='wait'?'WAIT':'PLAY')+'  ·  '+playbackRate.toFixed(1)+'x';
         if(hasHands)info+='  ·  '+(handMode==='both'?'BOTH':handMode==='right'?'RIGHT':'LEFT');
-        ctx.font='700 10px "Plus Jakarta Sans",sans-serif';ctx.fillStyle='rgba(255,255,255,.15)';ctx.fillText(info,W/2,cy+54)}
+        ctx.font='700 10px "Plus Jakarta Sans",sans-serif';ctx.fillStyle='rgba(255,255,255,.15)';ctx.fillText(info,W/2,cy+54);
+        if(songInfo){ctx.font='700 11px "Plus Jakarta Sans",sans-serif';ctx.fillStyle='rgba(34,211,238,.35)';ctx.fillText(songInfo,W/2,cy+74)}}
 
     requestAnimationFrame(draw)}
 
