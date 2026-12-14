@@ -26,6 +26,31 @@
         .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}.dot.on{background:#10b981}.dot.off{background:#ef4444}
         .status-text{font-size:9px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.12em}
         .hdr-controls{display:flex;align-items:center;gap:8px}
+        .tabs{display:flex;gap:4px;background:rgba(255,255,255,.04);padding:4px;border-radius:12px}
+        .tab{border:none;background:transparent;color:#64748b;font-family:inherit;font-size:12px;font-weight:800;padding:7px 16px;border-radius:9px;cursor:pointer;letter-spacing:.02em}
+        .tab.on{background:rgba(34,211,238,.15);color:#22d3ee}
+        .tab.rec.on{background:rgba(239,68,68,.16);color:#f87171}
+        .touch .tab{font-size:15px;padding:11px 22px}
+        .recmode .ctrl,.recmode .btn-play,.recmode .hdr-controls .divider{display:none}
+        .recp{position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:15;width:min(560px,92%);background:rgba(15,23,42,.82);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:16px 18px;backdrop-filter:blur(12px);box-shadow:0 10px 40px rgba(0,0,0,.5)}
+        .recp.hidden{display:none}
+        .recp-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+        .recp-st{font-size:13px;font-weight:800;color:#94a3b8;display:flex;align-items:center;gap:8px}
+        .recp-st .rdot{width:10px;height:10px;border-radius:50%;background:#475569}
+        .recp-st.live{color:#fca5a5}.recp-st.live .rdot{background:#ef4444;animation:pulse 1s infinite}
+        .recp-time{font-variant-numeric:tabular-nums;font-size:22px;font-weight:900;color:#e2e8f0}
+        .recp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+        .recp-lbl{font-size:11px;font-weight:800;color:#64748b;min-width:56px}
+        .rbtn{border:none;border-radius:10px;padding:10px 16px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;background:rgba(255,255,255,.06);color:#e2e8f0}
+        .rbtn:disabled{opacity:.35;cursor:default}
+        .rbtn.big{background:#dc2626;color:#fff;min-width:140px}.rbtn.big.stop{background:#334155}
+        .rbtn.pri{background:#0891b2;color:#fff}
+        .rseg{display:flex;gap:4px;background:rgba(255,255,255,.04);padding:3px;border-radius:10px}
+        .rseg button{border:none;background:transparent;color:#64748b;font-family:inherit;font-size:12px;font-weight:800;padding:7px 12px;border-radius:8px;cursor:pointer}
+        .rseg button.on{background:rgba(34,211,238,.15);color:#22d3ee}
+        .recp input{flex:1;min-width:160px;background:#0b1220;border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#e2e8f0;font-family:inherit;font-size:13px;font-weight:700;padding:9px 12px}
+        .recp-hint{font-size:11px;color:#64748b;margin-top:10px;line-height:1.5}
+        .touch .rbtn{font-size:15px;padding:13px 18px}.touch .rseg button{font-size:14px;padding:10px 14px}.touch .recp input{font-size:15px;padding:12px}
         .btn{display:flex;align-items:center;gap:6px;padding:7px 14px;border:none;border-radius:9px;cursor:pointer;font-family:inherit;font-size:10px;font-weight:800;text-transform:uppercase;transition:all .15s;letter-spacing:.04em}
         .btn:active{transform:scale(.95)}
         .btn-connect{background:#059669;color:#fff;box-shadow:0 4px 12px rgba(5,150,105,.3)}.btn-connect:hover{background:#10b981}
@@ -210,6 +235,7 @@
             <div class="status-line"><div id="hDot" class="dot off"></div><span id="hStatus" class="status-text">Hardware Disconnected</span></div>
         </div>
     </div>
+    <div class="tabs"><button id="tabPrac" class="tab on" onclick="setAppMode('play')">연습</button><button id="tabRec" class="tab rec" onclick="setAppMode('rec')">● 녹음</button></div>
     <div class="hdr-controls">
         <button id="btnConn" class="btn btn-connect" onclick="connectMIDI()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Connect</button>
         <button class="btn-icon" onclick="openCalib()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -247,6 +273,22 @@
             <div id="sigBadge" class="signal"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5z"/></svg><span class="signal-text">Signal Detected!</span></div>
         </div>
     </div>
+    <div id="recPanel" class="recp hidden">
+        <div class="recp-top">
+            <div id="recSt" class="recp-st"><span class="rdot"></span><span id="recStTxt">준비</span></div>
+            <div id="recTime" class="recp-time">0:00</div>
+            <button id="recBig" class="rbtn big" onclick="recToggle()">● 녹음 시작</button>
+        </div>
+        <div class="recp-row"><span class="recp-lbl">손 나누기</span>
+            <div class="rseg"><button id="rsTwo" class="on" onclick="setRecSplit('two')">양손 (가운데 도 기준)</button><button id="rsOne" onclick="setRecSplit('one')">한 손 곡</button></div></div>
+        <div class="recp-row"><span class="recp-lbl">곡 이름</span><input id="recName" maxlength="60"></div>
+        <div class="recp-row">
+            <button id="recTry" class="rbtn pri" onclick="recPractice()" disabled>▶ 바로 연습</button>
+            <button id="recSave" class="rbtn" onclick="recSave()" disabled>곡 목록에 저장</button>
+            <button id="recDown" class="rbtn" onclick="recDownload()" disabled>.mid 파일로 받기</button>
+        </div>
+        <p id="recHint" class="recp-hint">녹음 시작을 누르고 연주하세요. 첫 음을 치는 순간부터 기록돼요. 페달도 같이 저장돼요.</p>
+    </div>
     <div id="hudBox" class="hud hidden">
         <p class="hud-label">Stellar Score</p>
         <h3 id="scoreVal" class="hud-score">0</h3>
@@ -283,7 +325,7 @@
         <span>SOUND: <span id="fSound">-</span></span>
         <span>수신: <span id="fMidiCount" style="color:#22d3ee">0</span></span>
     </div>
-    <div class="ft-right"><span>ENGINE v5.7</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
+    <div class="ft-right"><span>ENGINE v5.8</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
 </footer>
 
 <script>
@@ -571,19 +613,121 @@ function onMIDI(msg){
     var di=document.getElementById('diagMidiInfo');
     if(di)di.textContent='수신된 신호: '+midiMsgCount+'회 | 마지막: ['+Array.from(msg.data).join(',')+']';
     var cmd=msg.data[0],note=msg.data[1],vel=msg.data[2];
-    var noteOn=cmd>=144&&cmd<=159&&vel>0,noteOff=(cmd>=128&&cmd<=143)||(cmd>=144&&vel===0);
+    var noteOn=cmd>=144&&cmd<=159&&vel>0,noteOff=(cmd>=128&&cmd<=143)||(cmd>=144&&cmd<=159&&vel===0);
+    /* 녹음용 정확한 시각: 이벤트가 건반에서 도착한 시각 (화면 그리기로 늦게 처리돼도 어긋나지 않게) */
+    var ts=msg.timeStamp;evTs=(ts>0&&Math.abs(performance.now()-ts)<2000)?ts:null;
+    if(cmd>=176&&cmd<=191&&note===64){recPedalEv(vel);evTs=null;return}
     if(noteOn){
         if(isCalibrating){if(calibStep===0){bounds.left=note;calibStep=1;refreshCalibUI()}else{bounds.right=note;closeCalib()}return}
-        keyDown(note);
-    }else if(noteOff)keyUp(note)}
+        keyDown(note,vel);
+    }else if(noteOff)keyUp(note);
+    evTs=null}
 
 /* 실제 건반·화면 터치 건반 공통 */
 var outWarnT=0;
-function keyDown(note){
+function keyDown(note,vel){
+    if(recMode){activeNotes.add(note);recNoteOn(note,vel||90);spawnParticles(note,recColor(note));refreshSignal();return}
     if((note<bounds.left||note>bounds.right)&&Date.now()-outWarnT>6000){outWarnT=Date.now();
         showErr('누른 건반('+note+')이 화면 건반('+bounds.left+'~'+bounds.right+') 밖이에요. ☰ 메뉴에서 「내 건반」 수를 맞추거나, 건반의 옥타브 이동 버튼을 원래대로 해주세요.')}
     activeNotes.add(note);if(!hasSong)spawnParticles(note,'#22d3ee');else judgePress(note);refreshSignal()}
-function keyUp(note){activeNotes.delete(note);refreshSignal()}
+function keyUp(note){activeNotes.delete(note);if(recMode)recNoteOff(note);refreshSignal()}
+
+/* ══════════════════════════════════════
+   녹음 모드 — 선생님 연주를 받아 MIDI 파일로 저장
+   ══════════════════════════════════════ */
+var recMode=false,recState='idle',recNotes=[],recOpen={},recPedal=[],recStartTs=0,recStopTs=0,recSplit='two',
+    recSavedName=null,recBuilt=null,evTs=null,savedHasSong=false;
+function evNow(){return evTs!=null?evTs:performance.now()}
+function recColor(n){return recSplit==='two'&&n<SPLIT_NOTE?'#8b5cf6':'#22d3ee'}
+function setAppMode(m){
+    var rec=m==='rec';if(rec===recMode)return;
+    if(!rec&&recState==='rec')recStop();
+    recMode=rec;document.documentElement.classList.toggle('recmode',rec);
+    document.getElementById('tabPrac').className='tab'+(rec?'':' on');
+    document.getElementById('tabRec').className='tab rec'+(rec?' on':'');
+    document.getElementById('recPanel').classList.toggle('hidden',!rec);
+    if(rec){savedHasSong=hasSong;if(hasSong)setPaused(true);hasSong=false;soundAllOff();autoActiveNotes.clear();
+        hideResult();document.getElementById('diagOverlay').classList.add('hidden');document.getElementById('hudBox').classList.add('hidden');
+        if(!document.getElementById('recName').value)document.getElementById('recName').value=defaultRecName();
+        refreshRecUI()}
+    else{hasSong=savedHasSong;
+        if(hasSong)document.getElementById('hudBox').classList.remove('hidden');
+        else document.getElementById('diagOverlay').classList.remove('hidden')}}
+function defaultRecName(){var d=new Date(),p=function(x){return('0'+x).slice(-2)};
+    return '선생님 연주 '+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+'시'+p(d.getMinutes())+'분'}
+function setRecSplit(v){recSplit=v;recBuilt=null;recSavedName=null;
+    document.getElementById('rsTwo').className=v==='two'?'on':'';document.getElementById('rsOne').className=v==='one'?'on':'';refreshRecUI()}
+function recToggle(){if(recState==='rec')recStop();else recStart()}
+function recStart(){
+    if(typeof Midi==='undefined'){showErr('MIDI 모듈을 못 불러왔어요. 인터넷 연결 후 앱을 다시 열어주세요');return}
+    recNotes=[];recOpen={};recPedal=[];recBuilt=null;recSavedName=null;
+    recState='rec';recStartTs=performance.now();
+    /* 녹음 시작 전부터 누르고 있던 건반·페달은 시작 시점부터 기록 */
+    activeNotes.forEach(function(n){recOpen[n]={note:n,t0:recStartTs,vel:80}});
+    var nm=document.getElementById('recName');if(!nm.value||nm.dataset.auto==='1'){nm.value=defaultRecName();nm.dataset.auto='1'}
+    refreshRecUI()}
+function recStop(){
+    var t=performance.now();recStopTs=t;
+    Object.keys(recOpen).forEach(function(k){var o=recOpen[k];recNotes.push({note:o.note,t0:o.t0,t1:t,vel:o.vel})});
+    recOpen={};recState=recNotes.length?'done':'idle';refreshRecUI();
+    if(!recNotes.length)showErr('녹음된 음이 없어요. 건반 연결(하단 MIDI 표시)을 확인해 주세요')}
+function recNoteOn(note,vel){
+    if(recState!=='rec')return;var t=evNow();
+    var o=recOpen[note];if(o)recNotes.push({note:note,t0:o.t0,t1:t,vel:o.vel}); /* 떼지 않고 다시 친 경우 */
+    recOpen[note]={note:note,t0:t,vel:vel}}
+function recNoteOff(note){
+    if(recState!=='rec')return;var o=recOpen[note];if(!o)return;delete recOpen[note];
+    recNotes.push({note:note,t0:o.t0,t1:Math.max(evNow(),o.t0+20),vel:o.vel})}
+function recPedalEv(v){if(recMode&&recState==='rec')recPedal.push({t:evNow(),v:v})}
+function recCount(){return recNotes.length+Object.keys(recOpen).length}
+function fmtSec(ms){var s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+function refreshRecUI(){
+    var live=recState==='rec',done=recState==='done';
+    document.getElementById('recSt').className='recp-st'+(live?' live':'');
+    document.getElementById('recStTxt').textContent=live?'녹음 중 · 음 '+recCount()+'개':done?'녹음 완료 · 음 '+recNotes.length+'개'+(recSavedName?' · 저장됨':''):'준비';
+    var b=document.getElementById('recBig');b.textContent=live?'■ 정지':done?'● 다시 녹음':'● 녹음 시작';b.className='rbtn big'+(live?' stop':'');
+    ['recTry','recSave','recDown'].forEach(function(id){document.getElementById(id).disabled=!done});
+    document.getElementById('recSave').disabled=!done||!!recSavedName;
+    document.getElementById('rsTwo').disabled=document.getElementById('rsOne').disabled=live}
+/* 기록 → 표준 MIDI 파일 (Right Hand / Left Hand 트랙 이름은 연습 화면이 손을 구분하는 기준) */
+function buildRecMidi(){
+    if(recBuilt)return recBuilt;
+    var notes=recNotes.slice().sort(function(a,b){return a.t0-b.t0});
+    var base=notes[0].t0,name=(document.getElementById('recName').value||'').trim()||defaultRecName();
+    var m=new Midi();m.header.setTempo(120); /* 파일 안 이름은 영문만 (MIDI 라이브러리가 한글을 깨뜨림). 곡 이름은 목록·파일명에 */
+    function track(nm,keep){var tr=m.addTrack();tr.name=nm;tr.channel=0;tr.instrument.number=0;
+        notes.forEach(function(n){if(keep(n))tr.addNote({midi:n.note,time:(n.t0-base)/1000,duration:Math.max(0.03,(n.t1-n.t0)/1000),velocity:Math.min(1,n.vel/127)})});
+        return tr}
+    var first;
+    if(recSplit==='two'){first=track('Right Hand',function(n){return n.note>=SPLIT_NOTE});track('Left Hand',function(n){return n.note<SPLIT_NOTE})}
+    else first=track('Piano (one hand)',function(){return true});
+    recPedal.forEach(function(p){first.addCC({number:64,value:p.v/127,time:Math.max(0,(p.t-base)/1000)})});
+    recBuilt={name:name,bytes:m.toArray()};return recBuilt}
+function recBuffer(){var b=buildRecMidi().bytes;return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}
+function recSave(){
+    if(recState!=='done')return;var r=buildRecMidi(),fn=r.name+'.mid';
+    dbTx('readwrite',function(st){return st.add({name:fn,data:recBuffer(),added:Date.now()})})
+    .then(function(){recSavedName=fn;loadUserSongs();refreshRecUI();showMsg('곡 목록에 저장됨: '+fn)})
+    .catch(function(e){showErr('저장 실패: '+((e&&e.name)==='QuotaExceededError'?'저장 공간 부족':(e&&e.message||e)))})}
+function recDownload(){
+    if(recState!=='done')return;var r=buildRecMidi();
+    var url=URL.createObjectURL(new Blob([r.bytes],{type:'audio/midi'})),a=document.createElement('a');
+    a.href=url;a.download=r.name.replace(/[\\/:*?"<>|]/g,'_')+'.mid';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url)},5000)}
+function recPractice(){
+    if(recState!=='done')return;var buf=recBuffer();
+    setAppMode('play');parseMidiData(buf);document.querySelectorAll('.sb-item.active').forEach(function(e){e.classList.remove('active')})}
+/* 녹음 중 화면: 친 음이 건반에서 위로 올라가는 막대 */
+function drawRecRoll(W,judgeY){
+    var t=performance.now(),sp=0.15,oldest=t-judgeY/sp;
+    if(recState==='rec'){document.getElementById('recTime').textContent=fmtSec(t-recStartTs);var c=recCount();if(c!==drawRecRoll.c){drawRecRoll.c=c;document.getElementById('recStTxt').textContent='녹음 중 · 음 '+c+'개'}}
+    function bar(n,t0,t1){if(t1<oldest)return;var k=getK(n,W);if(!keyData[n])return;
+        var y0=judgeY-(t-t0)*sp,y1=judgeY-(t-t1)*sp,w=Math.max(k.w*0.8,4);
+        ctx.fillStyle=recColor(n);ctx.globalAlpha=.85;ctx.fillRect(k.x-w/2,Math.max(0,y0),w,Math.max(3,y1-y0));ctx.globalAlpha=1}
+    for(var i=recNotes.length-1;i>=0&&i>=recNotes.length-600;i--){var n=recNotes[i];bar(n.note,n.t0,n.t1)}
+    for(var k in recOpen){var o=recOpen[k];bar(o.note,o.t0,t)}
+    if(recState==='rec'&&(Math.floor(t/500)%2===0)){ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(W-24,24,8,0,6.29);ctx.fill()}
+    if(recState==='rec'&&recCount()===0){ctx.fillStyle='#94a3b8';ctx.font='700 16px "Plus Jakarta Sans",sans-serif';ctx.textAlign='center';ctx.fillText('첫 음을 치면 기록이 시작돼요',W/2,judgeY-40)}}
 
 /* ══════════════════════════════════════
    JUDGEMENT — 건반을 "누른 순간" 1회만 판정
@@ -794,6 +938,7 @@ function autoScanFolder(){
 if(typeof SONG_DATA!=='undefined'&&SONG_DATA.length>0){
     builtinSongs=SONG_DATA.map(function(s){return{name:s.name,b64:s.data}})}
 else autoScanFolder();
+document.getElementById('recName').addEventListener('input',function(){this.dataset.auto='0';recBuilt=null;recSavedName=null;refreshRecUI()});
 rebuildLibrary();
 loadUserSongs();
 document.getElementById('kbSel').value=kbSize;document.getElementById('fRange').textContent=bounds.left+' ~ '+bounds.right;
@@ -803,6 +948,7 @@ document.getElementById('folderInput').addEventListener('change',function(e){
     addUserSongs(e.target.files);e.target.value=''});
 
 function loadSong(idx){
+    if(recMode)setAppMode('play');
     var mf=midiFiles[idx];
     if(mf.b64){
         var bin=atob(mf.b64),bytes=new Uint8Array(bin.length);
@@ -844,7 +990,7 @@ function planTracks(midi){
     var playable=(piano.length&&piano.length<cands.length)?piano:cands; /* 여러 악기 곡이면 피아노 트랙만 연주 */
     var plan=[],used=[];
     function add(tr,hand){plan.push({track:tr,hand:hand});used.push(tr)}
-    if(playable.length===1)add(playable[0],'split');
+    if(playable.length===1)add(playable[0],/한 ?손|one ?hand/i.test(playable[0].name||'')?'both':'split'); /* 녹음 모드 '한 손 곡' */
     else{
         var r=playable.filter(function(t){return RE_RIGHT.test(t.name||'')})[0],
             l=playable.filter(function(t){return RE_LEFT.test(t.name||'')})[0];
@@ -860,6 +1006,7 @@ function describePlan(plan){
     var s=[],bg=0;
     plan.forEach(function(p){
         if(p.hand==='split')s.push(hasHands?'피아노 1트랙 → 가운데 도 기준 양손 분리':'피아노 1트랙 (한 손)');
+        else if(p.hand==='both')s.push('피아노 1트랙 (한 손)');
         else if(p.hand==='right')s.push('R: '+tn(p));
         else if(p.hand==='left')s.push('L: '+tn(p));
         else bg++});
@@ -1025,6 +1172,7 @@ function draw(){
     ctx.drawImage(pCv,0,0);
     ctx.globalCompositeOperation='source-over';
 
+    if(!recMode){ /* 녹음 모드에선 곡 막대·재생 대신 녹음 화면 */
     /* ── Notes ── */
     /* Miss 판정 (Play 모드) — 화면 밖 노트도 포함, 시간 기준 */
     if(playMode==='play'&&!autoPlay&&!isPaused){
@@ -1160,6 +1308,8 @@ function draw(){
             if(sn.sounded&&!sn.soundOff&&currentPos>=sn.time+sn.duration){
                 sn.soundOff=true;soundNoteOff(sn.note);autoActiveNotes.delete(sn.note)}}}
 
+    }else drawRecRoll(W,judgeY);
+
     /* ── Judgments ── */
     for(var j=judgments.length-1;j>=0;j--){var jd=judgments[j];jd.offset+=1.2;jd.life-=0.018;if(jd.life<=0){judgments.splice(j,1);continue}
         var jy=judgeY-45-jd.offset,jAlpha=Math.min(jd.life*2,1);ctx.textAlign='center';
@@ -1254,7 +1404,7 @@ function draw(){
         ctx.fillText(stTxt,12,judgeY-7);
         ctx.fillStyle='#334155';
         ctx.textAlign='right';
-        ctx.fillText('ENGINE v5.7',W-12,judgeY-7);
+        ctx.fillText('ENGINE v5.8',W-12,judgeY-7);
         ctx.restore();
     }
 
@@ -1359,7 +1509,7 @@ function touchPress(id,note){
     var prev=touchKeys[id];if(prev===note)return;
     if(prev!==undefined){touchRelease(id)}
     if(note<0)return;
-    touchKeys[id]=note;initAudio();soundNoteOn(note,90);keyDown(note)}
+    touchKeys[id]=note;initAudio();soundNoteOn(note,90);keyDown(note,90)}
 function touchRelease(id){
     var n=touchKeys[id];if(n===undefined)return;delete touchKeys[id];
     /* 다른 손가락이 같은 건반을 누르고 있으면 유지 */

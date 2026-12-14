@@ -2,7 +2,7 @@
    - 내 파일(index.html, songs.js 등): 네트워크 우선 → 실패하면 캐시 (수정사항이 바로 반영되도록)
    - 외부 파일(MIDI 파서 라이브러리, 폰트): 캐시 우선 → 한 번 받으면 오프라인에서도 동작
    파일을 고친 뒤 태블릿에 확실히 반영하고 싶으면 VERSION 숫자를 올리세요. */
-var VERSION = 'ah-v5';
+var VERSION = 'ah-v6';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './songs.js'];
 
 self.addEventListener('install', function (e) {
