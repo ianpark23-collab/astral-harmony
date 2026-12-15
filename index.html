@@ -325,7 +325,7 @@
         <span>SOUND: <span id="fSound">-</span></span>
         <span>수신: <span id="fMidiCount" style="color:#22d3ee">0</span></span>
     </div>
-    <div class="ft-right"><span>ENGINE v5.8</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
+    <div class="ft-right"><span>ENGINE v5.9</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
 </footer>
 
 <script>
@@ -979,7 +979,20 @@ function loadSong(idx){
    ══════════════════════════════════════ */
 var SPLIT_NOTE=60,songInfo='';
 var RE_RIGHT=/right|\brh\b|r\.h|treble|오른/i,RE_LEFT=/left|\blh\b|l\.h|왼/i;
-function avgPitch(tr){var s=0;tr.notes.forEach(function(n){s+=n.midi});return s/tr.notes.length}
+/* 30ms보다 짧은 음은 사람이 치는 음이 아님 (블랙 MIDI처럼 기계적으로 쏟아내는 장식) → 판단에서 뺌 */
+function realNotes(tr){var r=tr.notes.filter(function(n){return n.duration>=0.03});return r.length?r:tr.notes}
+/* 곡 전체에서 이 트랙이 소리 내는 초(秒)의 수 — 음표 수가 아니라 '얼마나 오래 연주하는지' */
+function coverage(tr){var s={};realNotes(tr).forEach(function(n){s[Math.floor(n.time)]=1});return Object.keys(s).length}
+/* 평균 대신 가운데 값: 끝부분에 몰린 극단적인 음 때문에 오른손·왼손이 뒤바뀌지 않게 */
+function medOf(a){a=a.slice().sort(function(x,y){return x-y});return a[a.length>>1]}
+function medPitch(tr){return medOf(realNotes(tr).map(function(n){return n.midi}))}
+/* 두 트랙이 함께 소리 내는 매 초마다 어느 쪽이 더 높은지 투표 → a가 오른손이면 true
+   (RUSH처럼 끝부분에 극단적인 음이 몰려 있어도 곡 대부분의 높낮이로 판단) */
+function isHigher(a,b){
+    function bySec(t){var o={};realNotes(t).forEach(function(n){var k=Math.floor(n.time);(o[k]=o[k]||[]).push(n.midi)});return o}
+    var A=bySec(a),B=bySec(b),va=0,vb=0;
+    for(var k in A)if(B[k]){var d=medOf(A[k])-medOf(B[k]);if(d>0)va++;else if(d<0)vb++}
+    return va!==vb?va>vb:medPitch(a)>=medPitch(b)}
 function planTracks(midi){
     var cands=midi.tracks.filter(function(tr){
         if(!tr.notes.length)return false;
@@ -995,8 +1008,10 @@ function planTracks(midi){
         var r=playable.filter(function(t){return RE_RIGHT.test(t.name||'')})[0],
             l=playable.filter(function(t){return RE_LEFT.test(t.name||'')})[0];
         if(!(r&&l&&r!==l)){
-            var top=playable.slice().sort(function(a,b){return b.notes.length-a.notes.length}).slice(0,2);
-            if(avgPitch(top[0])>=avgPitch(top[1])){r=top[0];l=top[1]}else{r=top[1];l=top[0]} /* 높은 쪽 = 오른손 */
+            /* 예전: 음표가 가장 많은 두 트랙 → RUSH처럼 마지막 20초에 음표 수만 폭발하는 트랙이 뽑혀서
+               앞부분 1분 48초 동안 회색(반주) 막대만 나왔음. 이제 곡 내내 연주하는 두 트랙을 고름 */
+            var top=playable.slice().sort(function(a,b){return coverage(b)-coverage(a)||b.notes.length-a.notes.length}).slice(0,2);
+            if(isHigher(top[0],top[1])){r=top[0];l=top[1]}else{r=top[1];l=top[0]} /* 높은 쪽 = 오른손 */
         }
         add(r,'right');add(l,'left')}
     cands.forEach(function(tr){if(used.indexOf(tr)<0)plan.push({track:tr,hand:'bg'})}); /* 나머지는 반주 */
@@ -1404,7 +1419,7 @@ function draw(){
         ctx.fillText(stTxt,12,judgeY-7);
         ctx.fillStyle='#334155';
         ctx.textAlign='right';
-        ctx.fillText('ENGINE v5.8',W-12,judgeY-7);
+        ctx.fillText('ENGINE v5.9',W-12,judgeY-7);
         ctx.restore();
     }
 
