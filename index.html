@@ -325,7 +325,7 @@
         <span>SOUND: <span id="fSound">-</span></span>
         <span>수신: <span id="fMidiCount" style="color:#22d3ee">0</span></span>
     </div>
-    <div class="ft-right"><span>ENGINE v5.9</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
+    <div class="ft-right"><span>ENGINE v6.0</span><span class="ft-sep">|</span><span>Astral Harmony</span></div>
 </footer>
 
 <script>
@@ -733,16 +733,26 @@ function drawRecRoll(W,judgeY){
    JUDGEMENT — 건반을 "누른 순간" 1회만 판정
    (누르고 있기만 해서 연속 HIT 되던 문제 수정)
    ══════════════════════════════════════ */
+/* Wait 모드에서 '일찍 누름'으로 인정하는 범위 (실제 시간 ms)
+   예전엔 Play 모드와 같은 0.11초 → 아이가 막대가 닿기 조금 전에 누르면 무시되고,
+   막대가 닿았을 땐 이미 누르고 있는 상태라 다시 누를 때까지 멈춰 있었음 */
+var WAIT_EARLY_MS=500;
 function judgePress(note){
-    if(!hasSong||isPaused||currentPos<-GREAT_MS*playbackRate)return;
+    var wait=playMode==='wait'&&!autoPlay,early=wait?WAIT_EARLY_MS:GREAT_MS;
+    if(!hasSong||isPaused||currentPos<-early*playbackRate)return;
     var best=null,bestD=Infinity;
     for(var i=0;i<midiNotes.length;i++){var n=midiNotes[i];
-        if(n.time-currentPos>GREAT_MS*playbackRate)break; /* time 정렬 → 이후는 볼 필요 없음 */
+        if(n.time-currentPos>early*playbackRate)break; /* time 정렬 → 이후는 볼 필요 없음 */
         if(n.note!==note||n.hit||n.missed||n.skipped||!isNoteActive(n))continue;
         var d=Math.abs(n.time-currentPos)/playbackRate; /* 실제 시간 ms */
-        if(d<=GREAT_MS&&d<bestD){best=n;bestD=d}}
+        if(d<=(n.time>=currentPos?early:GREAT_MS)&&d<bestD){best=n;bestD=d}}
     if(!best)return;
     best.hit=true;combo++;if(combo>maxCombo)maxCombo=combo;
+    /* 같은 순간 같은 건반에 겹친 음(옥타브를 옮겨 넣은 음 등)은 한 번 눌러서 같이 처리 */
+    for(var j=0;j<midiNotes.length;j++){var o=midiNotes[j];
+        if(o.time-best.time>40)break;
+        if(o!==best&&o.note===note&&!o.hit&&!o.missed&&!o.skipped&&isNoteActive(o)&&Math.abs(o.time-best.time)<=40)o.hit=true}
+    if(bestD>GREAT_MS)bestD=GREAT_MS; /* 많이 일찍 누른 건 GREAT로 */
     var x=getK(best.note,canvas.width).x,pMult=1+comboTier()*0.6;
     if(bestD<=PERFECT_MS){score+=100;stats.perfect++;addJudgment('PERFECT',x,'#22d3ee');spawnParticles(best.note,'#fbbf24',Math.floor(20*pMult))}
     else{score+=50;stats.great++;addJudgment('GREAT',x,'#8b5cf6');spawnParticles(best.note,noteGlowCol(best),Math.floor(12*pMult))}
@@ -1419,7 +1429,7 @@ function draw(){
         ctx.fillText(stTxt,12,judgeY-7);
         ctx.fillStyle='#334155';
         ctx.textAlign='right';
-        ctx.fillText('ENGINE v5.9',W-12,judgeY-7);
+        ctx.fillText('ENGINE v6.0',W-12,judgeY-7);
         ctx.restore();
     }
 
